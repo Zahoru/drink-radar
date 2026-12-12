@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>手搖飲雷達 v3.1｜附近飲料店與團購點餐</title>
+  <title>手搖飲雷達 v3.2｜附近飲料店與團購點餐</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- 載入外部完整全菜單資料庫 -->
-  <script src="./menus.js?v=3.1"></script>
+  <script src="./menus.js?v=3.2"></script>
   <style>
     :root {
       --ios-bg: #F2F2F7;
@@ -55,7 +55,7 @@
         <div class="flex items-center gap-2">
           <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
           <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-          <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.1</span>
+          <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.2</span>
         </div>
 
         <div class="flex items-center gap-2">
@@ -409,7 +409,7 @@
     }
 
     // ==========================================
-    // 1. 狀態與地圖初始化（修復 Carto API Key 問題，改回官方免 Key OSM 底圖）
+    // 1. 狀態與地圖初始化
     // ==========================================
     let currentLat = 24.1818;
     let currentLng = 120.6168;
@@ -496,43 +496,65 @@
     }
 
     // ==========================================
-    // 2. TomTom + OSM 雙引擎查詢與交叉互補合併
+    // 2. TomTom（限流安全批次 + 餐飲分類過濾）+ OSM 雙引擎
     // ==========================================
+    async function fetchTomTomSingleQuery(q, lat, lng, radiusM, apiKey, useCategoryFilter = true) {
+      const catParam = useCategoryFilter ? "&categorySet=7315,9376" : "";
+      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=40&countrySet=TW&language=zh-TW${catParam}`;
+      const resp = await fetch(url);
+      // 若觸發 429 速率限制，等待 600ms 後重試一次
+      if (resp.status === 429) {
+        await new Promise(r => setTimeout(r, 600));
+        const retryResp = await fetch(url);
+        if (!retryResp.ok) return [];
+        const retryData = await retryResp.json();
+        return retryData.results || [];
+      }
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      return data.results || [];
+    }
+
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
-      const queries = [
-        "飲料", "茶飲", "50嵐", "得正", "麻古", "迷客夏",
-        "可不可", "一沐日", "清心福全", "龜記", "八曜和茶",
-        "五桐號", "茶湯會", "CoCo", "大苑子", "鶴茶樓"
+      // 精選 8 組高涵蓋查詢，分 4 批（每批僅 2 個請求，間隔 450ms），100% 避開 TomTom 每秒 5 次限流
+      const queryTasks = [
+        { q: "飲料", cat: true },
+        { q: "手搖飲 茶飲", cat: true },
+        { q: "50嵐", cat: false },
+        { q: "得正", cat: false },
+        { q: "麻古 迷客夏", cat: false },
+        { q: "可不可 一沐日", cat: false },
+        { q: "清心福全 龜記", cat: false },
+        { q: "八曜和茶 五桐號 茶湯會", cat: false }
       ];
 
       const allResults = [];
-      const batchSize = 4;
-      for (let i = 0; i < queries.length; i += batchSize) {
-        const batch = queries.slice(i, i + batchSize);
+      const batchSize = 2;
+      for (let i = 0; i < queryTasks.length; i += batchSize) {
+        const batch = queryTasks.slice(i, i + batchSize);
         const batchResponses = await Promise.all(
-          batch.map(async (q) => {
-            try {
-              const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=30&countrySet=TW&language=zh-TW`;
-              const resp = await fetch(url);
-              if (!resp.ok) return [];
-              const data = await resp.json();
-              return data.results || [];
-            } catch (_) {
-              return [];
-            }
-          })
+          batch.map(task => fetchTomTomSingleQuery(task.q, lat, lng, radiusM, apiKey, task.cat))
         );
         batchResponses.forEach(list => allResults.push(...list));
-        if (i + batchSize < queries.length) await new Promise(r => setTimeout(r, 200));
+        if (i + batchSize < queryTasks.length) {
+          await new Promise(r => setTimeout(r, 450));
+        }
       }
 
-      const excludeKeywords = ["7-ELEVEN", "全家便利", "萊爾富", "OK超商", "加油站", "停車場", "銀行", "診所", "藥局"];
+      // 嚴格排除非飲料類雜訊（洗衣店、銘版公司、便利商店、餐館等）
+      const excludeKeywords = [
+        "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
+        "加油站", "停車場", "銀行", "診所", "藥局", "小魚乾", "麵線", "烤玉米",
+        "茶餐廳", "茶葉行", "便當", "火鍋", "牛肉麵", "早餐"
+      ];
 
       return allResults
         .filter(r => {
           const name = r.poi?.name || "";
-          return name && !excludeKeywords.some(ex => name.includes(ex));
+          if (!name) return false;
+          if (excludeKeywords.some(ex => name.includes(ex))) return false;
+          return true;
         })
         .map(r => ({
           id: "TT_" + r.id,
@@ -626,7 +648,6 @@
       }));
     }
 
-    // 放寬同店比對半徑至 280 公尺並支援路名重疊比對，避免因座標偏移漏掉電話互補
     function isSamePhysicalStore(a, b) {
       const distKm = haversineKm(a.lat, a.lng, b.lat, b.lng);
       if (distKm > 0.28) return false;
@@ -638,7 +659,6 @@
       const nameMatch = (groupA && groupB && groupA === groupB) || cleanA.includes(cleanB) || cleanB.includes(cleanA);
       if (!nameMatch) return false;
 
-      // 若兩者皆有路名且完全不同路名，且距離超過 100 公尺，才視為不同分店
       const roadA = (a.address || "").match(/[\u4e00-\u9fa5]+(路|街|大道)/)?.[0];
       const roadB = (b.address || "").match(/[\u4e00-\u9fa5]+(路|街|大道)/)?.[0];
       if (roadA && roadB && roadA !== roadB && distKm > 0.1) return false;
@@ -654,7 +674,6 @@
         if (dup) {
           if (!dup.phone && tt.phone) dup.phone = tt.phone;
           if (!dup.address && tt.address) dup.address = tt.address;
-          // 保留較完整的門牌（含「號」字優先）
           if (tt.address && tt.address.includes("號") && !dup.address.includes("號")) dup.address = tt.address;
         } else {
           merged.push({ ...tt });
@@ -1000,7 +1019,6 @@
         markerCoords.push([store.lat, store.lng]);
       });
 
-      // 若目前地圖分頁是開啟狀態，自動將視角縮放到符合篩選結果的店家範圍
       if (!document.getElementById('mapPanel').classList.contains('hidden') && markerCoords.length > 0) {
         map.invalidateSize();
         const bounds = L.latLngBounds(markerCoords);
