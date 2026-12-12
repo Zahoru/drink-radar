@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>手搖飲雷達 v1.6｜附近飲料店與菜單查詢</title>
+  <title>手搖飲雷達 v1.7｜附近飲料店與菜單查詢</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -19,16 +19,16 @@
   <!-- 頂部搜尋與控制列 -->
   <header class="bg-white border-b border-slate-200 px-3 py-2.5 shadow-sm z-20 shrink-0">
     <div class="max-w-7xl mx-auto space-y-2">
-      <!-- 第一列：標題、版本號與功能按鈕 -->
+      <!-- 第一列：標題、版本號與圖資設定 -->
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-1.5">
           <span class="text-xl">🧋</span>
           <h1 class="font-bold text-base text-emerald-800">手搖飲雷達</h1>
-          <span id="appVersionBadge" class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide">v1.6</span>
+          <span id="appVersionBadge" class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide">v1.7</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <button id="googleKeyBtn" onclick="openGoogleKeyModal()" class="px-2 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold">
-            🔑 接Google
+          <button id="apiConfigBtn" onclick="openApiConfigModal()" class="px-2 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold">
+            ⚙️ 圖資設定
           </button>
           <button onclick="openCartModal()" class="relative p-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-medium">
             🛍️ <span id="topCartCount" class="font-bold">0</span>
@@ -144,8 +144,8 @@
           <a id="drawerGmapBtn" href="#" target="_blank" rel="noopener" class="px-2.5 py-1.5 bg-white border border-slate-300 text-slate-700 text-xs font-medium rounded-lg">
             🗺️ Google核對
           </a>
-          <button onclick="openEditMenuModal()" class="px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-700 text-xs font-medium rounded-lg">
-            ✏️ 補齊
+          <button onclick="openEditStoreModal()" class="px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-700 text-xs font-medium rounded-lg">
+            ✏️ 補齊資料
           </button>
           <a id="drawerCallBtn" href="#" class="px-3 py-1.5 bg-emerald-600 text-white text-xs font-medium rounded-lg">
             📞 撥號
@@ -175,90 +175,139 @@
     </div>
   </main>
 
-  <!-- 設定 Google Maps API Key 彈窗 -->
-  <div id="googleKeyModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+  <!-- 圖資引擎設定彈窗（支援 OSM / TomTom 免信用卡 / Google） -->
+  <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3">
       <div class="flex justify-between items-center">
-        <h3 class="font-bold text-base text-slate-800">🔑 連結 Google Maps 精準資料</h3>
-        <button onclick="document.getElementById('googleKeyModal').classList.add('hidden')" class="text-slate-400 text-xl">&times;</button>
+        <h3 class="font-bold text-base text-slate-800">⚙️ 選擇地圖與店家資料來源</h3>
+        <button onclick="document.getElementById('apiConfigModal').classList.add('hidden')" class="text-slate-400 text-xl">&times;</button>
       </div>
-      <p class="text-xs text-slate-600 leading-relaxed">
-        貼入你的 Google Cloud API Key（需開啟 <b>Places API (New)</b>），即可抓出<b>完整真實電話、門牌與營業狀態</b>。金鑰僅儲存在你目前手機瀏覽器本機中，不會上傳至公開網路。
-      </p>
-      <input id="googleApiKeyInput" type="password" placeholder="貼上 AIzaSy 開頭的 Google API Key..."
-             class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
-      <div class="flex justify-between items-center pt-1">
-        <button onclick="clearGoogleApiKey()" class="px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-lg">清除金鑰（切回OSM）</button>
-        <div class="flex gap-2">
-          <button onclick="document.getElementById('googleKeyModal').classList.add('hidden')" class="px-3 py-1.5 text-xs text-slate-600">取消</button>
-          <button onclick="saveGoogleApiKey()" class="px-4 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold">儲存並啟用 Google</button>
-        </div>
+
+      <div class="space-y-2 text-xs">
+        <label class="flex items-start gap-2 p-2.5 border rounded-xl cursor-pointer hover:bg-slate-50">
+          <input type="radio" name="engineChoice" value="OSM" class="mt-0.5" onchange="toggleKeyInputs()" />
+          <div>
+            <div class="font-bold text-slate-800">1. OpenStreetMap（完全免註冊・預設）</div>
+            <div class="text-slate-500">免申請 Key，但台灣部分店家缺乏電話號碼。</div>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-2 p-2.5 border border-amber-200 bg-amber-50/40 rounded-xl cursor-pointer">
+          <input type="radio" name="engineChoice" value="TOMTOM" class="mt-0.5" onchange="toggleKeyInputs()" />
+          <div class="flex-1">
+            <div class="font-bold text-amber-900">2. TomTom Search API（推薦・免信用卡）</div>
+            <div class="text-slate-600">每天 2,500 次免費，免綁信用卡，台灣連鎖飲料店電話與門牌完整度高。</div>
+            <input id="tomtomKeyInput" type="password" placeholder="貼上 TomTom API Key..."
+                   class="mt-1.5 w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+        </label>
+
+        <label class="flex items-start gap-2 p-2.5 border border-blue-200 bg-blue-50/40 rounded-xl cursor-pointer">
+          <input type="radio" name="engineChoice" value="GOOGLE" class="mt-0.5" onchange="toggleKeyInputs()" />
+          <div class="flex-1">
+            <div class="font-bold text-blue-900">3. Google Places API (New)（最完整）</div>
+            <div class="text-slate-600">每月 1,000 次免費（需綁帳單），幾乎 100% 含電話與營業狀態。</div>
+            <input id="googleKeyInput" type="password" placeholder="貼上 AIzaSy 開頭的 Google API Key..."
+                   class="mt-1.5 w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+          </div>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="document.getElementById('apiConfigModal').classList.add('hidden')" class="px-3 py-1.5 text-xs text-slate-600">取消</button>
+        <button onclick="saveApiConfig()" class="px-4 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold">套用並重新搜尋</button>
       </div>
     </div>
   </div>
 
-  <!-- 編輯/補齊在地店家菜單彈窗 -->
-  <div id="editMenuModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+  <!-- 補齊店家資料（電話 / 地址 / 菜單）彈窗 -->
+  <div id="editStoreModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3">
-      <h3 class="font-bold text-base text-slate-800">✏️ 新增/編輯「<span id="editModalStoreName"></span>」菜單</h3>
-      <p class="text-xs text-slate-500">每行輸入一項飲料，格式：<b>品名,中杯價,大杯價</b>（無中杯請填 0）</p>
-      <textarea id="editMenuTextarea" rows="6" placeholder="招牌紅茶,30,35&#10;珍珠奶茶,45,55&#10;四季春青茶,30,35"
-                class="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+      <h3 class="font-bold text-base text-slate-800">✏️ 補齊「<span id="editModalStoreName"></span>」資訊</h3>
+      <div class="space-y-2 text-xs">
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">訂購電話（選填，修改後將永久記住此店電話）</label>
+          <input id="editPhoneInput" type="tel" placeholder="例如：04-2463-6018"
+                 class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">完整門牌地址（選填）</label>
+          <input id="editAddressInput" type="text" placeholder="例如：台中市西屯區西屯路三段164-9號"
+                 class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+        </div>
+        <div>
+          <label class="block text-slate-600 font-medium mb-1">自訂菜單（選填，格式：<b>品名,中杯價,大杯價</b>）</label>
+          <textarea id="editMenuTextarea" rows="4" placeholder="招牌紅茶,30,35&#10;珍珠奶茶,45,55"
+                    class="w-full p-2 border border-slate-300 rounded-lg text-xs font-mono"></textarea>
+        </div>
+      </div>
       <div class="flex justify-end gap-2">
-        <button onclick="document.getElementById('editMenuModal').classList.add('hidden')" class="px-3 py-1.5 text-xs text-slate-600">取消</button>
-        <button onclick="saveCustomStoreMenu()" class="px-4 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold">儲存到本地菜單庫</button>
+        <button onclick="document.getElementById('editStoreModal').classList.add('hidden')" class="px-3 py-1.5 text-xs text-slate-600">取消</button>
+        <button onclick="saveCustomStoreInfo()" class="px-4 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold">儲存到本地資料庫</button>
       </div>
     </div>
   </div>
 
   <script>
     // ==========================================
-    // 0. 統一版本號與 Google Key 狀態管理
+    // 0. 統一版本號與多圖資引擎管理
     // ==========================================
-    const APP_VERSION = "v1.6";
+    const APP_VERSION = "v1.7";
     document.title = `手搖飲雷達 ${APP_VERSION}｜附近飲料店與菜單查詢`;
     document.getElementById("appVersionBadge").innerText = APP_VERSION;
 
-    function getGoogleApiKey() {
-      return (localStorage.getItem("google_places_api_key") || "").trim();
+    function getEngineConfig() {
+      return {
+        engine: localStorage.getItem("drink_radar_engine") || "OSM",
+        tomtomKey: (localStorage.getItem("tomtom_api_key") || "").trim(),
+        googleKey: (localStorage.getItem("google_places_api_key") || "").trim()
+      };
     }
 
     function updateEngineUI() {
-      const hasKey = !!getGoogleApiKey();
-      const btn = document.getElementById("googleKeyBtn");
+      const cfg = getEngineConfig();
       const badge = document.getElementById("engineBadge");
-      if (hasKey) {
-        btn.innerText = "✅ Google已連線";
-        btn.className = "px-2 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold shadow-xs";
-        badge.innerText = "Google Maps 精準資料";
+      const btn = document.getElementById("apiConfigBtn");
+
+      if (cfg.engine === "TOMTOM" && cfg.tomtomKey) {
+        badge.innerText = "TomTom 免費圖資";
+        badge.className = "text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold";
+        btn.innerText = "✅ TomTom圖資";
+      } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
+        badge.innerText = "Google 精準資料";
         badge.className = "text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold";
+        btn.innerText = "✅ Google圖資";
       } else {
-        btn.innerText = "🔑 接Google";
-        btn.className = "px-2 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold";
         badge.innerText = "OSM 免費圖資";
         badge.className = "text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium";
+        btn.innerText = "⚙️ 圖資設定";
       }
     }
 
-    function openGoogleKeyModal() {
-      document.getElementById("googleApiKeyInput").value = getGoogleApiKey();
-      document.getElementById("googleKeyModal").classList.remove("hidden");
+    function openApiConfigModal() {
+      const cfg = getEngineConfig();
+      document.getElementById("tomtomKeyInput").value = cfg.tomtomKey;
+      document.getElementById("googleKeyInput").value = cfg.googleKey;
+      const radios = document.getElementsByName("engineChoice");
+      radios.forEach(r => { r.checked = (r.value === cfg.engine); });
+      document.getElementById("apiConfigModal").classList.remove("hidden");
     }
 
-    function saveGoogleApiKey() {
-      const val = document.getElementById("googleApiKeyInput").value.trim();
-      if (!val) return alert("請輸入 API Key");
-      localStorage.setItem("google_places_api_key", val);
-      document.getElementById("googleKeyModal").classList.add("hidden");
-      updateEngineUI();
-      // 清空快取並立刻用 Google 重新查詢目前位置
-      Object.keys(memoryCache).forEach(k => delete memoryCache[k]);
-      fetchNearbyDrinks(currentLat, currentLng, currentLabel, true);
-    }
+    function toggleKeyInputs() {}
 
-    function clearGoogleApiKey() {
-      localStorage.removeItem("google_places_api_key");
-      document.getElementById("googleKeyModal").classList.add("hidden");
+    function saveApiConfig() {
+      const selected = Array.from(document.getElementsByName("engineChoice")).find(r => r.checked)?.value || "OSM";
+      const tomtomKey = document.getElementById("tomtomKeyInput").value.trim();
+      const googleKey = document.getElementById("googleKeyInput").value.trim();
+
+      if (selected === "TOMTOM" && !tomtomKey) return alert("請貼入 TomTom API Key");
+      if (selected === "GOOGLE" && !googleKey) return alert("請貼入 Google API Key");
+
+      localStorage.setItem("drink_radar_engine", selected);
+      localStorage.setItem("tomtom_api_key", tomtomKey);
+      localStorage.setItem("google_places_api_key", googleKey);
+
+      document.getElementById("apiConfigModal").classList.add("hidden");
       updateEngineUI();
       Object.keys(memoryCache).forEach(k => delete memoryCache[k]);
       fetchNearbyDrinks(currentLat, currentLng, currentLabel, true);
@@ -530,7 +579,31 @@
     }
 
     // ==========================================
-    // 3A. Google Places API (New) 精準查詢引擎
+    // 3A. TomTom Search API（免信用卡推薦圖資）
+    // ==========================================
+    async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
+      const radiusM = Math.round(radiusKm * 1000);
+      // 搜尋茶飲與手搖飲關鍵字
+      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent("茶飲 飲料")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=40&countrySet=TW&language=zh-TW`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detailedError?.message || data.errorText || `TomTom API 錯誤 (${resp.status})`);
+      }
+      return (data.results || []).map(r => ({
+        id: r.id,
+        name: r.poi?.name || "未命名飲料店",
+        lat: r.position?.lat,
+        lng: r.position?.lon,
+        phone: r.poi?.phone || "",
+        address: r.address?.freeformAddress || "",
+        rating: null,
+        openNow: undefined
+      }));
+    }
+
+    // ==========================================
+    // 3B. Google Places API (New)
     // ==========================================
     async function queryGooglePlaces(lat, lng, radiusKm, apiKey) {
       const url = "https://places.googleapis.com/v1/places:searchText";
@@ -539,7 +612,6 @@
         headers: {
           "Content-Type": "application/json",
           "X-Goog-Api-Key": apiKey,
-          // 僅請求核心必要欄位，節省免費額度並抓取完整電話與地址
           "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.nationalPhoneNumber,places.rating,places.currentOpeningHours.openNow"
         },
         body: JSON.stringify({
@@ -556,16 +628,14 @@
       });
 
       const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.error?.message || `Google API 錯誤 (HTTP ${resp.status})`);
-      }
+      if (!resp.ok) throw new Error(data.error?.message || `Google API 錯誤 (HTTP ${resp.status})`);
 
       return (data.places || []).map(p => ({
         id: p.id,
         name: p.displayName?.text || "未命名飲料店",
         lat: p.location?.latitude,
         lng: p.location?.longitude,
-        phone: p.nationalPhoneNumber || "Google未提供電話",
+        phone: p.nationalPhoneNumber || "",
         address: (p.formattedAddress || "").replace(/^\d{3,6}\s*台灣/, ""),
         rating: p.rating || null,
         openNow: p.currentOpeningHours?.openNow
@@ -573,7 +643,7 @@
     }
 
     // ==========================================
-    // 3B. OpenStreetMap 免費圖資查詢引擎
+    // 3C. OpenStreetMap 免費圖資
     // ==========================================
     async function queryOsmStores(lat, lng, radiusKm) {
       const bb = getBoundingBox(lat, lng, radiusKm);
@@ -622,13 +692,13 @@
     }
 
     async function reverseGeocodeStore(storeId) {
-      const store = allStores.find(s => s.id === storeId);
+      const store = allStores.find(s => String(s.id) === String(storeId));
       if (!store) return;
       const cacheKey = `${store.lat.toFixed(5)},${store.lng.toFixed(5)}`;
       if (addrCache[cacheKey]) {
         store.address = addrCache[cacheKey];
         renderStores();
-        if (selectedStore && selectedStore.id === storeId) document.getElementById('drawerAddress').innerText = store.address;
+        if (selectedStore && String(selectedStore.id) === String(storeId)) document.getElementById('drawerAddress').innerText = store.address;
         return;
       }
       try {
@@ -639,7 +709,7 @@
         addrCache[cacheKey] = formatted;
         store.address = formatted;
         renderStores();
-        if (selectedStore && selectedStore.id === storeId) document.getElementById('drawerAddress').innerText = formatted;
+        if (selectedStore && String(selectedStore.id) === String(storeId)) document.getElementById('drawerAddress').innerText = formatted;
       } catch (e) {
         alert("地址反查忙碌，請稍後再試");
       }
@@ -653,7 +723,7 @@
       const radiusKm = parseFloat(document.getElementById('radiusSlider').value);
       const radiusMeters = Math.round(radiusKm * 1000);
       const isNorth = isNorthTaiwan(lat);
-      const apiKey = getGoogleApiKey();
+      const cfg = getEngineConfig();
 
       document.getElementById('regionBadge').innerText = isNorth ? "目前判定：北區定價" : "目前判定：中南區定價";
       document.getElementById('statusText').innerText = `中心：${label}（半徑 ${radiusKm} km）`;
@@ -664,7 +734,7 @@
       radiusCircle = L.circle([lat, lng], { radius: radiusMeters, color: '#059669', fillColor: '#10b981', fillOpacity: 0.1 }).addTo(map);
       map.fitBounds(radiusCircle.getBounds());
 
-      const cacheKey = `${apiKey ? 'G' : 'O'}_${lat.toFixed(4)}_${lng.toFixed(4)}_${radiusMeters}`;
+      const cacheKey = `${cfg.engine}_${lat.toFixed(4)}_${lng.toFixed(4)}_${radiusMeters}`;
       if (!forceRefresh && memoryCache[cacheKey]) {
         allStores = memoryCache[cacheKey];
         renderStores();
@@ -672,25 +742,38 @@
       }
 
       document.getElementById('loadingBox').classList.remove('hidden');
-      document.getElementById('loadingMsg').innerText = apiKey ? "正在透過 Google Maps 抓取店家與真實電話..." : "正在搜尋附近飲料店...";
       document.getElementById('errorBox').classList.add('hidden');
       document.getElementById('storeList').innerHTML = '';
 
       try {
-        const rawList = apiKey
-          ? await queryGooglePlaces(lat, lng, radiusKm, apiKey)
-          : await queryOsmStores(lat, lng, radiusKm);
+        let rawList = [];
+        if (cfg.engine === "TOMTOM" && cfg.tomtomKey) {
+          document.getElementById('loadingMsg').innerText = "正在透過 TomTom 圖資抓取店家與電話...";
+          rawList = await queryTomTomPlaces(lat, lng, radiusKm, cfg.tomtomKey);
+        } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
+          document.getElementById('loadingMsg').innerText = "正在透過 Google Maps 抓取店家與真實電話...";
+          rawList = await queryGooglePlaces(lat, lng, radiusKm, cfg.googleKey);
+        } else {
+          document.getElementById('loadingMsg').innerText = "正在透過 OSM 搜尋附近飲料店...";
+          rawList = await queryOsmStores(lat, lng, radiusKm);
+        }
 
-        const customDb = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
+        const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
+        const customMeta = JSON.parse(localStorage.getItem('custom_store_meta') || '{}');
 
         const parsed = rawList.map(item => {
           if (!item.name || !item.lat || !item.lng) return null;
           const dist = haversineKm(lat, lng, item.lat, item.lng);
           if (dist > radiusKm) return null;
 
+          // 優先套用使用者手動補齊過的電話與地址
+          const savedMeta = customMeta[item.name] || {};
+          const finalPhone = savedMeta.phone || item.phone || "未登錄電話";
+          const finalAddr = savedMeta.address || item.address || "";
+
           let menuInfo = { source: "NONE", label: "尚未收錄菜單", categories: [] };
-          if (customDb[item.name]) {
-            menuInfo = { source: "B", label: "自訂/在地收錄菜單", categories: customDb[item.name] };
+          if (customMenus[item.name]) {
+            menuInfo = { source: "B", label: "自訂/在地收錄菜單", categories: customMenus[item.name] };
           } else {
             for (const [brand, mData] of Object.entries(CHAIN_MENUS)) {
               if (item.name.includes(brand) || (brand === "CoCo" && item.name.toLowerCase().includes("coco"))) {
@@ -707,8 +790,8 @@
           return {
             id: item.id,
             name: item.name,
-            phone: item.phone || "未登錄電話",
-            address: item.address || "",
+            phone: finalPhone,
+            address: finalAddr,
             lat: item.lat,
             lng: item.lng,
             distance: dist,
@@ -831,14 +914,22 @@
       const q = document.getElementById('addressInput').value.trim();
       if (!q) return;
       document.getElementById('statusText').innerText = "正在轉換地址座標...";
-      const apiKey = getGoogleApiKey();
+      const cfg = getEngineConfig();
       try {
-        if (apiKey) {
-          const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&language=zh-TW&region=tw&key=${apiKey}`);
+        if (cfg.engine === "GOOGLE" && cfg.googleKey) {
+          const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&language=zh-TW&region=tw&key=${cfg.googleKey}`);
           const data = await res.json();
           if (data.status === "OK" && data.results?.length) {
             const loc = data.results[0].geometry.location;
             return fetchNearbyDrinks(loc.lat, loc.lng, q);
+          }
+        }
+        if (cfg.engine === "TOMTOM" && cfg.tomtomKey) {
+          const res = await fetch(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(q)}.json?key=${encodeURIComponent(cfg.tomtomKey)}&countrySet=TW&limit=1`);
+          const data = await res.json();
+          if (data.results?.length) {
+            const pos = data.results[0].position;
+            return fetchNearbyDrinks(pos.lat, pos.lon, q);
           }
         }
         const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=tw&limit=1&q=${encodeURIComponent(q)}`);
@@ -891,7 +982,7 @@
       box.innerHTML = '';
       const cats = selectedStore?.menu?.categories || [];
       if (cats.length === 0) {
-        box.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">尚無菜單資料，可點擊上方「✏️ 補齊」手動建立，或點「🗺️ Google核對」查看店家資訊！</div>`;
+        box.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">尚無菜單資料，可點擊上方「✏️ 補齊資料」手動建立，或點「🗺️ Google核對」查看店家資訊！</div>`;
         return;
       }
       cats.forEach(c => {
@@ -936,29 +1027,49 @@
       alert("已複製訂購清單！");
     }
 
-    function openEditMenuModal() {
+    // 補齊店家電話、地址與菜單
+    function openEditStoreModal() {
       document.getElementById('editModalStoreName').innerText = selectedStore.name;
+      document.getElementById('editPhoneInput').value = selectedStore.phone.includes("未") ? "" : selectedStore.phone;
+      document.getElementById('editAddressInput').value = selectedStore.address || "";
       document.getElementById('editMenuTextarea').value = "";
-      document.getElementById('editMenuModal').classList.remove('hidden');
+      document.getElementById('editStoreModal').classList.remove('hidden');
     }
 
-    function saveCustomStoreMenu() {
-      const lines = document.getElementById('editMenuTextarea').value.trim().split("\n");
-      const items = lines.map(l => {
-        const [name, m, lPrice] = l.split(",").map(s => s.trim());
-        if (!name) return null;
-        return { name, m: parseInt(m) || 0, l: parseInt(lPrice) || 0, note: "" };
-      }).filter(Boolean);
-      if (!items.length) return alert("請輸入至少一項飲料");
+    function saveCustomStoreInfo() {
+      const newPhone = document.getElementById('editPhoneInput').value.trim();
+      const newAddr = document.getElementById('editAddressInput').value.trim();
+      const menuText = document.getElementById('editMenuTextarea').value.trim();
 
-      const customDb = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
-      customDb[selectedStore.name] = [{ category: "自訂收錄品項", items }];
-      localStorage.setItem('custom_drink_menus', JSON.stringify(customDb));
+      if (newPhone || newAddr) {
+        const customMeta = JSON.parse(localStorage.getItem('custom_store_meta') || '{}');
+        customMeta[selectedStore.name] = {
+          phone: newPhone || selectedStore.phone,
+          address: newAddr || selectedStore.address
+        };
+        localStorage.setItem('custom_store_meta', JSON.stringify(customMeta));
+        if (newPhone) selectedStore.phone = newPhone;
+        if (newAddr) selectedStore.address = newAddr;
+      }
 
-      selectedStore.menu = { source: "B", label: "自訂/在地收錄菜單", categories: customDb[selectedStore.name] };
-      document.getElementById('drawerSourceBadge').innerText = selectedStore.menu.label;
-      document.getElementById('editMenuModal').classList.add('hidden');
-      renderMenuItems();
+      if (menuText) {
+        const lines = menuText.split("\n");
+        const items = lines.map(l => {
+          const [name, m, lPrice] = l.split(",").map(s => s.trim());
+          if (!name) return null;
+          return { name, m: parseInt(m) || 0, l: parseInt(lPrice) || 0, note: "" };
+        }).filter(Boolean);
+
+        if (items.length) {
+          const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
+          customMenus[selectedStore.name] = [{ category: "自訂收錄品項", items }];
+          localStorage.setItem('custom_drink_menus', JSON.stringify(customMenus));
+          selectedStore.menu = { source: "B", label: "自訂/在地收錄菜單", categories: customMenus[selectedStore.name] };
+        }
+      }
+
+      document.getElementById('editStoreModal').classList.add('hidden');
+      openDrawer(selectedStore);
       renderStores();
     }
 
