@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>手搖飲雷達 v3.3｜附近飲料店與團購點餐</title>
+  <title>手搖飲雷達 v3.4｜附近飲料店與團購點餐</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- 載入外部完整全菜單資料庫 -->
-  <script src="./menus.js?v=3.3"></script>
+  <script src="./menus.js?v=3.4"></script>
   <style>
     :root {
       --ios-bg: #F2F2F7;
@@ -55,7 +55,7 @@
         <div class="flex items-center gap-2">
           <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
           <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-          <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.3</span>
+          <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.4</span>
         </div>
 
         <div class="flex items-center gap-2">
@@ -71,7 +71,7 @@
         </div>
       </div>
 
-      <!-- 第二列：iOS 圓角搜尋列（含 500m ~ 5 km 每 0.5 km 級距選單） -->
+      <!-- 第二列：iOS 圓角搜尋列（500m ~ 5 km 每 0.5 km 級距） -->
       <div class="flex items-center gap-1.5">
         <div class="flex-1 flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 transition">
           <button onclick="useCurrentLocation()" title="使用目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
@@ -501,14 +501,33 @@
     }
 
     // ==========================================
-    // 2. TomTom（限流安全批次 + 餐飲分類過濾）+ OSM 雙引擎
+    // 2. 嚴格品牌白名單 + TomTom / OSM 雙引擎補抓
     // ==========================================
+    const NON_DRINK_BLACKLIST = [
+      "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
+      "加油站", "停車場", "銀行", "診所", "藥局", "醫院", "小魚乾", "麵線", "烤玉米",
+      "茶餐廳", "茶葉行", "茶行", "便當", "火鍋", "牛肉麵", "早餐", "佛堂", "基金會",
+      "日照", "宮", "寺", "廟", "協會", "學校", "幼兒園", "補習班", "美容", "美髮",
+      "機車", "汽車", "五金", "水電", "書局", "超市", "全聯", "家樂福"
+    ];
+
+    function isLikelyDrinkShop(name, strictBrands = null) {
+      if (!name) return false;
+      if (NON_DRINK_BLACKLIST.some(ex => name.includes(ex))) return false;
+      // 若該查詢為指定品牌查詢，店名必須實際包含指定品牌之一，防止 TomTom 單字模糊命中「正翔佛堂」「日照中心」
+      if (Array.isArray(strictBrands) && strictBrands.length > 0) {
+        const lower = name.toLowerCase();
+        return strictBrands.some(b => lower.includes(b.toLowerCase()));
+      }
+      return true;
+    }
+
     async function fetchTomTomSingleQuery(q, lat, lng, radiusM, apiKey, useCategoryFilter = true) {
       const catParam = useCategoryFilter ? "&categorySet=7315,9376" : "";
       const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW${catParam}`;
       const resp = await fetch(url);
       if (resp.status === 429) {
-        await new Promise(r => setTimeout(r, 600));
+        await new Promise(r => setTimeout(r, 650));
         const retryResp = await fetch(url);
         if (!retryResp.ok) return [];
         const retryData = await retryResp.json();
@@ -522,14 +541,14 @@
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
       const queryTasks = [
-        { q: "飲料", cat: true },
-        { q: "手搖飲 茶飲", cat: true },
-        { q: "50嵐", cat: false },
-        { q: "得正", cat: false },
-        { q: "麻古 迷客夏", cat: false },
-        { q: "可不可 一沐日", cat: false },
-        { q: "清心福全 龜記", cat: false },
-        { q: "八曜和茶 五桐號 茶湯會", cat: false }
+        { q: "飲料", cat: true, strict: null },
+        { q: "手搖飲 茶飲", cat: true, strict: null },
+        { q: "50嵐", cat: false, strict: ["50嵐", "五十嵐"] },
+        { q: "得正", cat: false, strict: ["得正"] },
+        { q: "麻古 迷客夏", cat: false, strict: ["麻古", "迷客夏"] },
+        { q: "可不可 一沐日", cat: false, strict: ["可不可", "一沐日"] },
+        { q: "清心福全 龜記", cat: false, strict: ["清心", "龜記"] },
+        { q: "八曜和茶 五桐號 茶湯會 老虎堂", cat: false, strict: ["八曜", "五桐號", "茶湯會", "老虎堂", "CoCo", "大苑子", "鶴茶樓"] }
       ];
 
       const allResults = [];
@@ -537,7 +556,10 @@
       for (let i = 0; i < queryTasks.length; i += batchSize) {
         const batch = queryTasks.slice(i, i + batchSize);
         const batchResponses = await Promise.all(
-          batch.map(task => fetchTomTomSingleQuery(task.q, lat, lng, radiusM, apiKey, task.cat))
+          batch.map(async (task) => {
+            const raw = await fetchTomTomSingleQuery(task.q, lat, lng, radiusM, apiKey, task.cat);
+            return raw.filter(r => isLikelyDrinkShop(r.poi?.name || "", task.strict));
+          })
         );
         batchResponses.forEach(list => allResults.push(...list));
         if (i + batchSize < queryTasks.length) {
@@ -545,28 +567,15 @@
         }
       }
 
-      const excludeKeywords = [
-        "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
-        "加油站", "停車場", "銀行", "診所", "藥局", "小魚乾", "麵線", "烤玉米",
-        "茶餐廳", "茶葉行", "便當", "火鍋", "牛肉麵", "早餐"
-      ];
-
-      return allResults
-        .filter(r => {
-          const name = r.poi?.name || "";
-          if (!name) return false;
-          if (excludeKeywords.some(ex => name.includes(ex))) return false;
-          return true;
-        })
-        .map(r => ({
-          id: "TT_" + r.id,
-          sourceTag: "TomTom",
-          name: r.poi?.name || "未命名飲料店",
-          lat: r.position?.lat,
-          lng: r.position?.lon,
-          phone: (r.poi?.phone || "").trim(),
-          address: (r.address?.freeformAddress || "").trim()
-        }));
+      return allResults.map(r => ({
+        id: "TT_" + r.id,
+        sourceTag: "TomTom",
+        name: r.poi?.name || "未命名飲料店",
+        lat: r.position?.lat,
+        lng: r.position?.lon,
+        phone: (r.poi?.phone || "").trim(),
+        address: (r.address?.freeformAddress || "").trim()
+      }));
     }
 
     async function queryOsmStores(lat, lng, radiusKm) {
@@ -603,15 +612,17 @@
       });
 
       const elements = await Promise.any(requests);
-      return elements.map(el => ({
-        id: "OSM_" + el.id,
-        sourceTag: "OSM",
-        name: (el.tags?.name || el.tags?.["name:zh"] || "").trim(),
-        lat: el.lat || el.center?.lat,
-        lng: el.lon || el.center?.lon,
-        phone: (el.tags?.phone || el.tags?.["contact:phone"] || el.tags?.["phone:mobile"] || "").trim(),
-        address: buildAddressFromTags(el.tags || {})
-      }));
+      return elements
+        .map(el => ({
+          id: "OSM_" + el.id,
+          sourceTag: "OSM",
+          name: (el.tags?.name || el.tags?.["name:zh"] || "").trim(),
+          lat: el.lat || el.center?.lat,
+          lng: el.lon || el.center?.lon,
+          phone: (el.tags?.phone || el.tags?.["contact:phone"] || el.tags?.["phone:mobile"] || "").trim(),
+          address: buildAddressFromTags(el.tags || {})
+        }))
+        .filter(item => isLikelyDrinkShop(item.name, null));
     }
 
     async function queryGooglePlaces(lat, lng, radiusKm, apiKey) {
@@ -697,7 +708,37 @@
       return merged;
     }
 
-    async function reverseGeocodeStore(storeId) {
+    // 針對「只有 OSM 抓到且缺電話/門牌」的店家，用精準店名向 TomTom 進行二次單點補抓
+    async function enrichMissingStoreDetails(stores, apiKey) {
+      const targets = stores.filter(s => (!s.phone || !s.address) && s.distance <= 3.0).slice(0, 6);
+      if (!targets.length || !apiKey) return;
+
+      await Promise.all(
+        targets.map(async (st) => {
+          try {
+            const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(st.name)}.json?key=${encodeURIComponent(apiKey)}&lat=${st.lat}&lon=${st.lng}&radius=350&limit=3&countrySet=TW&language=zh-TW`;
+            const resp = await fetch(url);
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const best = (data.results || []).find(r => {
+              const rName = r.poi?.name || "";
+              return rName && isSamePhysicalStore(st, {
+                name: rName,
+                lat: r.position?.lat,
+                lng: r.position?.lon,
+                address: r.address?.freeformAddress || ""
+              });
+            });
+            if (best) {
+              if (!st.phone && best.poi?.phone) st.phone = best.poi.phone.trim();
+              if (!st.address && best.address?.freeformAddress) st.address = best.address.freeformAddress.trim();
+            }
+          } catch (_) {}
+        })
+      );
+    }
+
+    async function reverseGeocodeStore(storeId, silent = false) {
       const store = allStores.find(s => String(s.id) === String(storeId));
       if (!store) return;
       const cacheKey = `${store.lat.toFixed(5)},${store.lng.toFixed(5)}`;
@@ -711,13 +752,15 @@
         const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${store.lat}&lon=${store.lng}`);
         const data = await res.json();
         const a = data.address || {};
-        const formatted = [a.city || a.county, a.suburb || a.town || a.district, a.road, a.house_number ? a.house_number + "號" : ""].filter(Boolean).join("") || data.display_name || "無法取得詳細門牌";
-        addrCache[cacheKey] = formatted;
-        store.address = formatted;
-        renderStores();
-        if (selectedStore && String(selectedStore.id) === String(storeId)) document.getElementById('drawerAddress').innerText = formatted;
+        const formatted = [a.city || a.county, a.suburb || a.town || a.district, a.road, a.house_number ? a.house_number + "號" : ""].filter(Boolean).join("") || data.display_name || "";
+        if (formatted) {
+          addrCache[cacheKey] = formatted;
+          store.address = formatted;
+          renderStores();
+          if (selectedStore && String(selectedStore.id) === String(storeId)) document.getElementById('drawerAddress').innerText = formatted;
+        }
       } catch (e) {
-        alert("地址反查忙碌，請稍後再試");
+        if (!silent) alert("地址反查忙碌，請稍後再試");
       }
     }
 
@@ -809,10 +852,22 @@
         }).filter(Boolean);
 
         parsed.sort((a, b) => a.distance - b.distance);
+
+        // 針對缺電話或缺門牌的前幾家店，進行單點精準二次補抓
+        if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
+          await enrichMissingStoreDetails(parsed, cfg.tomtomKey);
+        }
+
         allStores = parsed;
         memoryCache[cacheKey] = parsed;
         updateBrandDropdown();
         renderStores();
+
+        // 背景自動補齊前 4 筆仍缺門牌的店家（Nominatim 每秒 1 次節流）
+        const noAddrStores = parsed.filter(s => !s.address).slice(0, 4);
+        noAddrStores.forEach((st, idx) => {
+          setTimeout(() => reverseGeocodeStore(st.id, true), (idx + 1) * 1100);
+        });
       } catch (err) {
         document.getElementById('errorBox').classList.remove('hidden');
         document.getElementById('errorMsg').innerText = err.message || "連線逾時，請稍候再試。";
