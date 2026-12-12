@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v4.5</title>
+  <title>手搖飲雷達 v4.6</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -86,10 +86,14 @@
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.5</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.6</span>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <button onclick="openAddStoreModal()" title="手動新增圖資未收錄的飲料店"
+                    class="px-2.5 py-1.5 rounded-full bg-black/[0.05] active:bg-black/[0.1] text-neutral-700 text-xs font-semibold transition">
+              ➕ 新增門市
+            </button>
             <button onclick="openApiConfigModal()" title="圖資與系統設定"
                     class="w-8 h-8 rounded-full bg-black/[0.05] active:bg-black/[0.1] flex items-center justify-center text-neutral-600 text-sm transition">
               ⚙️
@@ -171,7 +175,10 @@
       <aside id="listPanel" class="w-full md:w-[400px] bg-[#F2F2F7] md:border-r md:border-black/[0.08] flex flex-col min-h-0 z-10">
         <div class="px-4 py-1.5 flex justify-between items-center gap-2 text-[11px] text-neutral-500 shrink-0">
           <span id="statusText" class="truncate">台中市西屯區科園一路・3 km</span>
-          <span id="sourceDiagText" class="text-[10px] font-medium text-emerald-700 shrink-0"></span>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="sourceDiagText" class="text-[10px] font-medium text-emerald-700"></span>
+            <button onclick="fetchNearbyDrinks(currentLat, currentLng, currentLabel, true)" title="強制重新向圖資抓最新資料" class="text-[10px] text-neutral-500 underline">重抓</button>
+          </div>
         </div>
 
         <div id="loadingBox" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-neutral-400 text-xs">
@@ -312,6 +319,37 @@
     </div>
   </div>
 
+  <!-- 手動新增門市彈窗（解決 TomTom/OSM 漏建檔的新開幕或在地品牌） -->
+  <div id="addStoreModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-neutral-900">➕ 新增未收錄飲料店</h3>
+        <button onclick="document.getElementById('addStoreModal').classList.add('hidden')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <p class="text-[11px] text-neutral-500 leading-relaxed">若圖資尚未建檔（如一沐日、牧夏等），輸入後會永久保存在手機裡，並自動帶入完整菜單。</p>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block text-neutral-500 font-semibold mb-1">店家完整名稱（含品牌名可自動配對菜單）</label>
+          <input id="newStoreNameInput" type="text" placeholder="例如：一沐日 台中東海店 或 牧夏moocha 西屯中科門市"
+                 class="w-full px-3 py-2 bg-neutral-100 rounded-xl text-xs select-text" />
+        </div>
+        <div>
+          <label class="block text-neutral-500 font-semibold mb-1">門市地址（系統會自動定位座標）</label>
+          <input id="newStoreAddrInput" type="text" placeholder="例如：台中市龍井區新興路53-1號"
+                 class="w-full px-3 py-2 bg-neutral-100 rounded-xl text-xs select-text" />
+        </div>
+        <div>
+          <label class="block text-neutral-500 font-semibold mb-1">訂購電話（選填）</label>
+          <input id="newStorePhoneInput" type="tel" placeholder="例如：04-2631-8899"
+                 class="w-full px-3 py-2 bg-neutral-100 rounded-xl text-xs select-text" />
+        </div>
+      </div>
+      <button onclick="saveNewCustomStore()" class="w-full py-2.5 bg-emerald-600 text-white rounded-2xl text-xs font-bold">
+        新增並立即顯示
+      </button>
+    </div>
+  </div>
+
   <!-- 系統與圖資設定彈窗 -->
   <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
@@ -330,7 +368,7 @@
           <input type="radio" name="engineChoice" value="HYBRID" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
             <div class="font-bold text-neutral-900">雙引擎（TomTom ＋ OSM 並行）</div>
-            <div class="text-neutral-500 mt-0.5">無並發序列化 TomTom 查詢（不觸發 429）＋ 雙輪重試 OSM，完整覆蓋連鎖與在地獨立飲料店。</div>
+            <div class="text-neutral-500 mt-0.5">跨分頁快取保護（切換不縮水）＋ 合併自建門市。</div>
             <input id="tomtomKeyInput" type="password" placeholder="可貼入個人 TomTom API Key（留空用內建）"
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
@@ -413,10 +451,34 @@
     }
 
     // ==========================================
-    // 1. 系統設定與外部菜單庫
+    // 1. 系統設定與跨分頁持久快取
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
     const BRAND_CATALOG = window.FULL_BRAND_CATALOG || {};
+    const SESSION_CACHE_PREFIX = "drink_radar_cache_v46_";
+
+    function readSessionCache(key) {
+      try {
+        const raw = sessionStorage.getItem(SESSION_CACHE_PREFIX + key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeSessionCache(key, val) {
+      try {
+        sessionStorage.setItem(SESSION_CACHE_PREFIX + key, JSON.stringify(val));
+      } catch (_) {}
+    }
+
+    function clearAllSessionCache() {
+      try {
+        Object.keys(sessionStorage).forEach(k => {
+          if (k.startsWith(SESSION_CACHE_PREFIX)) sessionStorage.removeItem(k);
+        });
+      } catch (_) {}
+    }
 
     function getEngineConfig() {
       const savedTomTom = (localStorage.getItem("tomtom_api_key") || "").trim();
@@ -447,7 +509,7 @@
       else localStorage.removeItem("tomtom_api_key");
       localStorage.setItem("google_places_api_key", googleKey);
       document.getElementById("apiConfigModal").classList.add("hidden");
-      Object.keys(memoryCache).forEach(k => delete memoryCache[k]);
+      clearAllSessionCache();
       fetchNearbyDrinks(currentLat, currentLng, currentLabel, true);
     }
 
@@ -487,7 +549,6 @@
     let selectedStore = null;
     let cartStoreId = null;
     let cart = [];
-    const memoryCache = {};
     const addrCache = {};
 
     const map = L.map('map').setView([currentLat, currentLng], 14);
@@ -575,7 +636,7 @@
     }
 
     // ==========================================
-    // 3. 無並發序列化 TomTom + 雙輪重試 OSM（徹底解決 429 中斷與 OSM 0）
+    // 3. 精簡低負載序列 TomTom + 雙輪重試 OSM + 本地自建門市合併
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -609,13 +670,13 @@
       return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
     }
 
-    // 嚴格序列單發（不並發，間隔 320ms），遇到 429 等 1.2s 重試一次，絕不整輪放棄
+    // 精簡為 10 輪低頻序列請求（間隔 360ms），既能撈齊連鎖店又大幅降低 429 機率
     async function queryTomTomSerial(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
       const urls = [
         `https://api.tomtom.com/search/2/categorySearch/${encodeURIComponent("茶飲")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW&categorySet=9376`,
         `https://api.tomtom.com/search/2/search/${encodeURIComponent("飲料")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW`,
-        ...["50嵐", "得正", "麻古", "迷客夏", "可不可", "清心", "一沐日", "龜記", "牧夏", "TEA TOP", "八曜", "五桐號", "UG"].map(
+        ...["50嵐", "得正", "麻古", "迷客夏", "可不可", "清心", "一沐日", "龜記", "牧夏", "八曜"].map(
           b => `https://api.tomtom.com/search/2/search/${encodeURIComponent(b)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=30&countrySet=TW&language=zh-TW`
         )
       ];
@@ -630,7 +691,6 @@
         try {
           resp = await fetch(url);
           if (resp.status === 429) {
-            // 遇速率上限時等待 1.2 秒重試一次
             await new Promise(r => setTimeout(r, 1200));
             resp = await fetch(url);
           }
@@ -658,7 +718,7 @@
         } catch (_) {}
 
         if (i + 1 < urls.length && !hardBlocked) {
-          await new Promise(r => setTimeout(r, 320));
+          await new Promise(r => setTimeout(r, 360));
         }
       }
 
@@ -712,7 +772,6 @@
         .filter(item => isLikelyDrinkShop(item.name));
     }
 
-    // 帶自動重試的 OSM 競速（首輪為 0 時等 1 秒重試一次）
     async function queryOsmStoresReliable(lat, lng, radiusKm) {
       try {
         const first = await runOsmRaceOnce(lat, lng, radiusKm);
@@ -809,6 +868,43 @@
       return merged;
     }
 
+    // 合併使用者手動新增的本地自建門市（永久存於 localStorage）
+    function injectCustomAddedStores(baseList, lat, lng, radiusKm, isNorth) {
+      const added = JSON.parse(localStorage.getItem('custom_added_stores') || '[]');
+      const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
+      const result = [...baseList];
+
+      added.forEach(st => {
+        if (!st.name || !st.lat || !st.lng) return;
+        const dist = haversineKm(lat, lng, st.lat, st.lng);
+        if (dist > radiusKm) return;
+        if (result.some(existing => existing.id === st.id || isSamePhysicalStore(existing, st))) return;
+
+        let menuInfo = { source: "NONE", label: "尚未收錄菜單", categories: [] };
+        if (customMenus[st.name]) {
+          menuInfo = { source: "B", label: "在地收錄菜單", categories: customMenus[st.name] };
+        } else {
+          const matched = matchChainMenu(st.name, isNorth);
+          if (matched) menuInfo = matched;
+        }
+
+        result.push({
+          id: st.id,
+          name: st.name,
+          brandGroup: extractBrandGroup(st.name),
+          phone: st.phone || "",
+          address: st.address || "",
+          lat: st.lat,
+          lng: st.lng,
+          distance: dist,
+          menu: menuInfo
+        });
+      });
+
+      result.sort((a, b) => a.distance - b.distance);
+      return result;
+    }
+
     async function reverseGeocodeStore(storeId, silent = false) {
       const store = allStores.find(s => String(s.id) === String(storeId));
       if (!store) return;
@@ -871,9 +967,10 @@
       fitMapToSearchScope();
 
       const cacheKey = `${cfg.engine}_${lat.toFixed(4)}_${lng.toFixed(4)}_${radiusMeters}`;
-      if (!forceRefresh && memoryCache[cacheKey]) {
-        allStores = memoryCache[cacheKey].stores;
-        document.getElementById('sourceDiagText').innerText = memoryCache[cacheKey].diag;
+      const cached = !forceRefresh ? readSessionCache(cacheKey) : null;
+      if (cached && Array.isArray(cached.stores) && cached.stores.length > 0) {
+        allStores = injectCustomAddedStores(cached.stores, lat, lng, radiusKm, isNorth);
+        document.getElementById('sourceDiagText').innerText = cached.diag;
         updateBrandDropdown();
         renderStores();
         return;
@@ -889,7 +986,7 @@
         let diagLabel = '';
 
         if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
-          document.getElementById('loadingMsg').innerText = "正在完整掃描連鎖品牌與在地飲料店（約需 3～5 秒）...";
+          document.getElementById('loadingMsg').innerText = "正在掃描附近連鎖與在地飲料店...";
           const [ttRes, osmRes] = await Promise.allSettled([
             queryTomTomSerial(lat, lng, radiusKm, cfg.tomtomKey),
             queryOsmStoresReliable(lat, lng, radiusKm)
@@ -897,10 +994,11 @@
           const ttData = ttRes.status === "fulfilled" ? ttRes.value : { items: [] };
           const osmList = osmRes.status === "fulfilled" ? osmRes.value : [];
 
+          const prevGood = readSessionCache(cacheKey);
           if (ttData.items.length === 0 && osmList.length === 0) {
-            if (memoryCache[cacheKey]) {
-              allStores = memoryCache[cacheKey].stores;
-              document.getElementById('sourceDiagText').innerText = memoryCache[cacheKey].diag;
+            if (prevGood) {
+              allStores = injectCustomAddedStores(prevGood.stores, lat, lng, radiusKm, isNorth);
+              document.getElementById('sourceDiagText').innerText = prevGood.diag;
               updateBrandDropdown();
               renderStores();
               return;
@@ -953,17 +1051,23 @@
           };
         }).filter(Boolean);
 
-        parsed.sort((a, b) => a.distance - b.distance);
-
-        allStores = parsed;
-        document.getElementById('sourceDiagText').innerText = diagLabel;
-        if (parsed.length >= 10) {
-          memoryCache[cacheKey] = { stores: parsed, diag: diagLabel };
+        const prevGood = readSessionCache(cacheKey);
+        if (prevGood && prevGood.stores.length > parsed.length + 5) {
+          // 若本次因限流抓得比同一分頁先前抓的少很多，保留較完整的那份快取
+          allStores = injectCustomAddedStores(prevGood.stores, lat, lng, radiusKm, isNorth);
+          document.getElementById('sourceDiagText').innerText = prevGood.diag;
+        } else {
+          if (parsed.length >= 8) {
+            writeSessionCache(cacheKey, { stores: parsed, diag: diagLabel });
+          }
+          allStores = injectCustomAddedStores(parsed, lat, lng, radiusKm, isNorth);
+          document.getElementById('sourceDiagText').innerText = diagLabel;
         }
+
         updateBrandDropdown();
         renderStores();
 
-        const noAddrStores = parsed.filter(s => !s.address).slice(0, 5);
+        const noAddrStores = allStores.filter(s => !s.address).slice(0, 5);
         noAddrStores.forEach((st, idx) => {
           setTimeout(() => reverseGeocodeStore(st.id, true), (idx + 1) * 1100);
         });
@@ -977,7 +1081,62 @@
     }
 
     // ==========================================
-    // 4. 訂購清單
+    // 4. 手動新增門市（永久存入本地）
+    // ==========================================
+    function openAddStoreModal() {
+      document.getElementById('newStoreNameInput').value = "";
+      document.getElementById('newStoreAddrInput').value = "";
+      document.getElementById('newStorePhoneInput').value = "";
+      document.getElementById('addStoreModal').classList.remove('hidden');
+    }
+
+    async function saveNewCustomStore() {
+      const name = document.getElementById('newStoreNameInput').value.trim();
+      const rawAddr = document.getElementById('newStoreAddrInput').value.trim();
+      const phone = document.getElementById('newStorePhoneInput').value.trim();
+      if (!name) return alert("請輸入店家名稱");
+
+      let stLat = currentLat;
+      let stLng = currentLng;
+      const cleanAddr = normalizeTaiwanAddress(rawAddr);
+
+      if (cleanAddr) {
+        const cfg = getEngineConfig();
+        try {
+          if (cfg.tomtomKey) {
+            const res = await fetch(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(cleanAddr)}.json?key=${encodeURIComponent(cfg.tomtomKey)}&countrySet=TW&limit=1`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.results?.length) {
+                stLat = data.results[0].position.lat;
+                stLng = data.results[0].position.lon;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      const added = JSON.parse(localStorage.getItem('custom_added_stores') || '[]');
+      added.push({
+        id: "CUSTOM_" + Date.now(),
+        name,
+        address: cleanAddr || currentLabel,
+        phone,
+        lat: stLat,
+        lng: stLng
+      });
+      localStorage.setItem('custom_added_stores', JSON.stringify(added));
+      document.getElementById('addStoreModal').classList.add('hidden');
+
+      const radiusKm = parseFloat(document.getElementById('radiusSelect').value);
+      allStores = injectCustomAddedStores(allStores, currentLat, currentLng, radiusKm, isNorthTaiwan(currentLat));
+      updateBrandDropdown();
+      renderStores();
+      alert(`已將「${name}」加入本地資料庫！`);
+    }
+
+    // ==========================================
+    // 5. 訂購清單
     // ==========================================
     const SUGAR_LEVELS = ["正常糖", "少糖", "半糖", "微糖", "二分糖", "一分糖", "無糖"];
     const ICE_LEVELS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "常溫", "熱飲"];
@@ -1106,7 +1265,7 @@
     }
 
     // ==========================================
-    // 5. 列表與地圖渲染
+    // 6. 列表與地圖渲染
     // ==========================================
     function renderStores() {
       const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
