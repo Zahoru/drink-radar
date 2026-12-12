@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v3.6｜附近飲料店與團購點餐</title>
+  <title>手搖飲雷達 v3.7｜附近飲料店與團購點餐</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -88,11 +88,11 @@
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.6</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.7</span>
           </div>
 
           <div class="flex items-center gap-2">
-            <button onclick="openApiConfigModal()" title="圖資與 API 額度設定"
+            <button onclick="openApiConfigModal()" title="圖資與系統設定"
                     class="w-8 h-8 rounded-full bg-black/[0.05] active:bg-black/[0.1] flex items-center justify-center text-neutral-600 text-sm transition">
               ⚙️
             </button>
@@ -166,15 +166,10 @@
     <main class="flex-1 min-h-0 flex overflow-hidden relative">
       <!-- 左側列表區 -->
       <aside id="listPanel" class="w-full md:w-[400px] bg-[#F2F2F7] md:border-r md:border-black/[0.08] flex flex-col min-h-0 z-10">
-        <!-- 狀態列：顯示搜尋中心 + TomTom 今日剩餘次數 + 門市數 -->
+        <!-- 狀態列：顯示搜尋中心與門市數量 -->
         <div class="px-4 py-1.5 flex justify-between items-center gap-2 text-[11px] text-neutral-500 shrink-0">
           <span id="statusText" class="truncate">台中市西屯區科園一路・3 km</span>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="openApiConfigModal()" id="quotaBadge" class="px-1.5 py-0.5 rounded bg-amber-100/80 text-amber-900 font-semibold text-[10px]">
-              TomTom 剩 ~2,500 次
-            </button>
-            <span id="countBadge" class="font-semibold text-neutral-600">0 間</span>
-          </div>
+          <span id="countBadge" class="font-semibold text-neutral-600 shrink-0">0 間門市</span>
         </div>
 
         <div id="loadingBox" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-neutral-400 text-xs">
@@ -317,28 +312,12 @@
     </div>
   </div>
 
-  <!-- 進階設定彈窗（含 TomTom API 每日查詢次數與剩餘額度儀表板） -->
+  <!-- 進階設定彈窗 -->
   <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base text-neutral-900">系統與圖資設定</h3>
         <button onclick="document.getElementById('apiConfigModal').classList.add('hidden')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center text-sm">✕</button>
-      </div>
-
-      <!-- TomTom 每日免費額度統計卡片 -->
-      <div class="bg-amber-50/80 border border-amber-200/80 p-3 rounded-2xl space-y-1.5 text-xs">
-        <div class="flex justify-between items-center">
-          <span class="font-bold text-amber-900">📊 TomTom 每日免費額度（本機統計）</span>
-          <button onclick="resetTomTomUsage()" class="text-[11px] text-amber-800 underline font-medium">歸零重計</button>
-        </div>
-        <div class="flex justify-between text-neutral-700">
-          <span>今日已發出請求：<b id="modalUsedCount">0</b> 次</span>
-          <span>預估剩餘：<b id="modalRemainCount" class="text-emerald-700">2,500</b> / 2,500 次</span>
-        </div>
-        <div class="w-full bg-amber-200/60 h-1.5 rounded-full overflow-hidden">
-          <div id="quotaProgressBar" class="bg-emerald-600 h-full transition-all" style="width: 100%"></div>
-        </div>
-        <p class="text-[10px] text-neutral-500 leading-snug">註：2,500 次為整組金鑰所有共用者合計上限；若額度用完會自動無縫切換為免費 OSM 圖資，不會產生費用。</p>
       </div>
 
       <div class="text-xs text-neutral-500 bg-neutral-50 p-2.5 rounded-xl flex justify-between">
@@ -351,7 +330,7 @@
           <input type="radio" name="engineChoice" value="HYBRID" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
             <div class="font-bold text-neutral-900">TomTom 為主 ＋ OSM 為輔（預設推薦）</div>
-            <div class="text-neutral-500 mt-0.5">雙引擎交叉比對，自動補齊電話、門牌與新門市。</div>
+            <div class="text-neutral-500 mt-0.5">雙引擎交叉比對，額度滿時自動切換免費 OSM 圖資。</div>
             <input id="tomtomKeyInput" type="password" placeholder="已內建共用金鑰"
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
@@ -414,7 +393,7 @@
 
   <script>
     // ==========================================
-    // 0. iOS Safari 視窗鎖定防跑版修正（防止上方標題列被推走）
+    // 0. iOS Safari 視窗鎖定防跑版修正
     // ==========================================
     if ('scrollRestoration' in history) {
       history.scrollRestoration = 'manual';
@@ -433,72 +412,14 @@
       });
     }
 
+    // 清除舊版殘留的本機計數器快取
+    localStorage.removeItem("tomtom_usage_stats");
+
     // ==========================================
-    // 1. TomTom API 每日查詢次數與剩餘額度管理
+    // 1. 系統設定與外部菜單庫讀取
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
-    const TOMTOM_DAILY_LIMIT = 2500;
     let tomtomQuotaExhausted = false;
-
-    function getTodayDateKey() {
-      // 依台灣時區 (UTC+8) 取得 YYYY-MM-DD
-      const now = new Date(Date.now() + 8 * 3600 * 1000);
-      return now.toISOString().slice(0, 10);
-    }
-
-    function getTomTomUsage() {
-      const today = getTodayDateKey();
-      const raw = JSON.parse(localStorage.getItem("tomtom_usage_stats") || "{}");
-      if (raw.date !== today) {
-        return { date: today, count: 0 };
-      }
-      return raw;
-    }
-
-    function incrementTomTomUsage(delta = 1) {
-      const stats = getTomTomUsage();
-      stats.count = (stats.count || 0) + delta;
-      localStorage.setItem("tomtom_usage_stats", JSON.stringify(stats));
-      updateQuotaUI();
-    }
-
-    function resetTomTomUsage() {
-      const stats = { date: getTodayDateKey(), count: 0 };
-      localStorage.setItem("tomtom_usage_stats", JSON.stringify(stats));
-      tomtomQuotaExhausted = false;
-      updateQuotaUI();
-    }
-
-    function updateQuotaUI() {
-      const cfg = getEngineConfig();
-      const badge = document.getElementById("quotaBadge");
-      const stats = getTomTomUsage();
-      const used = tomtomQuotaExhausted ? TOMTOM_DAILY_LIMIT : Math.min(stats.count, TOMTOM_DAILY_LIMIT);
-      const remain = Math.max(0, TOMTOM_DAILY_LIMIT - used);
-      const pct = Math.round((remain / TOMTOM_DAILY_LIMIT) * 100);
-
-      if (cfg.engine === "OSM") {
-        badge.innerText = "OSM 免額度模式";
-        badge.className = "px-1.5 py-0.5 rounded bg-neutral-200/80 text-neutral-700 font-semibold text-[10px]";
-      } else if (tomtomQuotaExhausted || remain === 0) {
-        badge.innerText = "TomTom 額度滿→OSM";
-        badge.className = "px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold text-[10px]";
-      } else {
-        badge.innerText = `TomTom 剩 ~${remain.toLocaleString()} 次`;
-        badge.className = "px-1.5 py-0.5 rounded bg-amber-100/80 text-amber-900 font-semibold text-[10px]";
-      }
-
-      const usedEl = document.getElementById("modalUsedCount");
-      const remainEl = document.getElementById("modalRemainCount");
-      const barEl = document.getElementById("quotaProgressBar");
-      if (usedEl) usedEl.innerText = used.toLocaleString();
-      if (remainEl) remainEl.innerText = remain.toLocaleString();
-      if (barEl) barEl.style.width = `${pct}%`;
-    }
-
-    // ==========================================
-    // 2. 系統設定與外部菜單庫讀取
-    // ==========================================
     const BRAND_CATALOG = window.FULL_BRAND_CATALOG || {};
 
     function getEngineConfig() {
@@ -517,7 +438,6 @@
       document.getElementById("tomtomKeyInput").value = cfg.tomtomKey;
       document.getElementById("googleKeyInput").value = cfg.googleKey;
       document.getElementsByName("engineChoice").forEach(r => { r.checked = (r.value === cfg.engine); });
-      updateQuotaUI();
       document.getElementById("apiConfigModal").classList.remove("hidden");
     }
 
@@ -531,7 +451,6 @@
       localStorage.setItem("google_places_api_key", googleKey);
       tomtomQuotaExhausted = false;
       document.getElementById("apiConfigModal").classList.add("hidden");
-      updateQuotaUI();
       Object.keys(memoryCache).forEach(k => delete memoryCache[k]);
       fetchNearbyDrinks(currentLat, currentLng, currentLabel, true);
     }
@@ -563,7 +482,7 @@
     }
 
     // ==========================================
-    // 3. 狀態與地圖初始化（精準框選搜尋範圍圓圈）
+    // 2. 狀態與地圖初始化（精準框選搜尋範圍圓圈）
     // ==========================================
     let currentLat = 24.1818;
     let currentLng = 120.6168;
@@ -660,7 +579,7 @@
     }
 
     // ==========================================
-    // 4. 嚴格品牌白名單 + TomTom / OSM 雙引擎與超額自動降級
+    // 3. 嚴格品牌白名單 + TomTom / OSM 雙引擎與超額自動降級
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -684,16 +603,12 @@
       if (tomtomQuotaExhausted) return [];
       const catParam = useCategoryFilter ? "&categorySet=7315,9376" : "";
       const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW${catParam}`;
-      incrementTomTomUsage(1);
       const resp = await fetch(url);
       if (resp.status === 429) {
-        // 先判別是否為瞬間 QPS 過快，等待 700ms 重試一次；若仍 429 則判定今日額度耗盡并自動降級 OSM
         await new Promise(r => setTimeout(r, 700));
-        incrementTomTomUsage(1);
         const retryResp = await fetch(url);
         if (retryResp.status === 429 || retryResp.status === 403) {
           tomtomQuotaExhausted = true;
-          updateQuotaUI();
           return [];
         }
         if (!retryResp.ok) return [];
@@ -702,7 +617,6 @@
       }
       if (resp.status === 403) {
         tomtomQuotaExhausted = true;
-        updateQuotaUI();
         return [];
       }
       if (!resp.ok) return [];
@@ -892,11 +806,9 @@
           if (tomtomQuotaExhausted) return;
           try {
             const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(st.name)}.json?key=${encodeURIComponent(apiKey)}&lat=${st.lat}&lon=${st.lng}&radius=350&limit=3&countrySet=TW&language=zh-TW`;
-            incrementTomTomUsage(1);
             const resp = await fetch(url);
             if (resp.status === 429 || resp.status === 403) {
               tomtomQuotaExhausted = true;
-              updateQuotaUI();
               return;
             }
             if (!resp.ok) return;
@@ -956,7 +868,7 @@
       const cfg = getEngineConfig();
 
       document.getElementById('regionBadge').innerText = isNorth ? "北區定價" : "中南區定價";
-      document.getElementById('statusText').innerText = `${label}・${radiusKm} km`;
+      document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km`;
 
       // 重建搜尋中心紅色定位點與搜尋半徑綠色圓圈
       if (centerMarker) map.removeLayer(centerMarker);
@@ -1008,18 +920,16 @@
           }
           rawList = mergeTomTomAndOsm(ttList, osmList);
           if (tomtomQuotaExhausted && osmList.length > 0) {
-            document.getElementById('statusText').innerText = `${label}・${radiusKm} km (OSM備援)`;
+            document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km（OSM備援）`;
           }
         } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
           document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店...";
           rawList = await queryGooglePlaces(lat, lng, radiusKm, cfg.googleKey);
         } else {
-          document.getElementById('loadingMsg').innerText = tomtomQuotaExhausted
-            ? "TomTom 額度已達上限，自動切換 OSM 搜尋附近飲料店..."
-            : "正在透過 OSM 搜尋附近飲料店...";
+          document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店...";
           rawList = await queryOsmStores(lat, lng, radiusKm);
           if (tomtomQuotaExhausted) {
-            document.getElementById('statusText').innerText = `${label}・${radiusKm} km (OSM備援)`;
+            document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km（OSM備援）`;
           }
         }
 
@@ -1077,12 +987,11 @@
         document.getElementById('errorMsg').innerText = err.message || "連線逾時，請稍候再試。";
       } finally {
         document.getElementById('loadingBox').classList.add('hidden');
-        updateQuotaUI();
       }
     }
 
     // ==========================================
-    // 5. 訂購清單（支援跨店保留與 +1 快速加杯）
+    // 4. 訂購清單（支援跨店保留與 +1 快速加杯）
     // ==========================================
     const SUGAR_LEVELS = ["正常糖", "少糖", "半糖", "微糖", "二分糖", "一分糖", "無糖"];
     const ICE_LEVELS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "常溫", "熱飲"];
@@ -1211,7 +1120,7 @@
     }
 
     // ==========================================
-    // 6. Apple 質感卡片列表與地圖標記同步渲染
+    // 5. Apple 質感卡片列表與地圖標記同步渲染
     // ==========================================
     function renderStores() {
       const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
@@ -1222,7 +1131,7 @@
         filtered = filtered.filter(s => s.brandGroup === selectedBrand);
       }
 
-      document.getElementById('countBadge').innerText = `${filtered.length} 間`;
+      document.getElementById('countBadge').innerText = `${filtered.length} 間門市`;
       document.getElementById('mobileListCount').innerText = filtered.length;
 
       const listEl = document.getElementById('storeList');
@@ -1280,7 +1189,6 @@
         m.on('click', () => openDrawer(store));
       });
 
-      // 保持完整框住搜尋半徑圓圈（不因局部店家集中而被過度放大裁掉圓圈邊界）
       fitMapToSearchScope();
     }
 
@@ -1332,11 +1240,9 @@
           }
         }
         if (cfg.engine === "HYBRID" && cfg.tomtomKey && !tomtomQuotaExhausted) {
-          incrementTomTomUsage(1);
           const res = await fetch(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(q)}.json?key=${encodeURIComponent(cfg.tomtomKey)}&countrySet=TW&limit=1`);
           if (res.status === 429 || res.status === 403) {
             tomtomQuotaExhausted = true;
-            updateQuotaUI();
           } else {
             const data = await res.json();
             if (data.results?.length) {
@@ -1536,7 +1442,6 @@
 
     // 初始載入
     resetViewportScroll();
-    updateQuotaUI();
     updateCartUI();
     fetchNearbyDrinks(currentLat, currentLng, currentLabel);
   </script>
