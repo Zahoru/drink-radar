@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v3.8｜附近飲料店與團購點餐</title>
+  <title>手搖飲雷達 v3.9</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- 載入外部完整全菜單資料庫 -->
-  <script src="./menus.js?v=3.5"></script>
+  <!-- 載入外部 70+ 品牌完整菜單與別名資料庫 -->
+  <script src="./menus.js?v=3.9"></script>
   <style>
     :root {
       --ios-bg: #F2F2F7;
@@ -88,7 +88,7 @@
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.8</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.9</span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -145,6 +145,7 @@
           <span class="text-neutral-300">|</span>
 
           <button onclick="quickSearch(24.1818, 120.6168, '台中市西屯區科園一路')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">中科科園一路</button>
+          <button onclick="quickSearch(24.1820, 120.5925, '台中東海商圈')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台中東海</button>
           <button onclick="quickSearch(24.1788, 120.6465, '台中逢甲夜市')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台中逢甲</button>
           <button onclick="quickSearch(25.0339, 121.5644, '台北信義商圈')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台北信義</button>
           <button onclick="quickSearch(22.6696, 120.3023, '高雄巨蛋')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">高雄巨蛋</button>
@@ -576,7 +577,7 @@
     }
 
     // ==========================================
-    // 3. 高召回飲料店識別引擎（不誤殺「可不可熟成茶行」、完整撈出 UG/烏弄/十二韻/草笙屯間等）
+    // 3. 70+ 品牌高召回引擎（龜記/一沐日/牧夏獨立掃描 + 地址清洗）
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -586,12 +587,12 @@
       "美容", "美髮", "機車", "汽車", "五金", "水電", "書局", "超市", "全聯", "家樂福"
     ];
 
-    // 飲料特徵字根（符合任一字根或命中 48 大品牌即判定為有效飲品店）
     const DRINK_POSITIVE_KEYWORDS = [
       "茶", "飲", "奶", "波霸", "珍珠", "仙草", "冬瓜", "拿鐵", "那堤", "歐蕾",
       "萃", "烏龍", "青茶", "紅茶", "綠茶", "咖啡", "果汁", "冰沙", "豆花",
       "COCO", "UG", "SOMA", "BLIKE", "COMEBUY", "TEA TOP", "UNOCHA", "MOOCHA",
-      "十二韻", "那年那杯", "草笙", "牧夏"
+      "ATTEA", "MACHI", "SHISHENG", "十二韻", "那年那杯", "草笙", "牧夏",
+      "叮哥", "好了啦", "特好喝", "歇腳亭", "鹿角巷", "幸福堂", "翰林"
     ];
 
     function isKnownChainBrand(name) {
@@ -605,14 +606,12 @@
       if (!name) return false;
       if (NON_DRINK_BLACKLIST.some(ex => name.includes(ex))) return false;
 
-      // 若是指定品牌查詢，需符合指定品牌清單 OR 命中 48 大知名連鎖品牌
       if (Array.isArray(strictBrands) && strictBrands.length > 0) {
         const lower = name.toLowerCase();
         const hitStrict = strictBrands.some(b => lower.includes(b.toLowerCase()));
         return hitStrict || isKnownChainBrand(name);
       }
 
-      // 通用關鍵字查詢（飲料 / 茶飲 / 手搖飲）：只要屬於已知品牌或含飲料特徵字根即保留
       if (isKnownChainBrand(name)) return true;
       const upper = name.toUpperCase();
       return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
@@ -620,7 +619,6 @@
 
     async function fetchTomTomSingleQuery(q, lat, lng, radiusM, apiKey) {
       if (tomtomQuotaExhausted) return [];
-      // 移除限制過嚴的 categorySet，改由高召回查詢 + isLikelyDrinkShop 精準篩選
       const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW`;
       const resp = await fetch(url);
       if (resp.status === 429) {
@@ -646,20 +644,24 @@
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       if (tomtomQuotaExhausted) return [];
       const radiusM = Math.round(radiusKm * 1000);
-      // 12 組高涵蓋查詢（含通用飲料/茶飲/仙草 + UG/烏弄/十二韻/50嵐/得正/可不可等），分 6 批（每批 2 個，間隔 420ms）
+      // 龜記、一沐日、牧夏獨立查詢，其餘 70+ 品牌按熱門程度分組查詢（每批 2 個，間隔 420ms 防限流）
       const queryTasks = [
         { q: "飲料", strict: null },
         { q: "茶飲 手搖飲", strict: null },
-        { q: "紅茶 烏龍 仙草", strict: null },
+        { q: "龜記", strict: ["龜記", "Guiji"] },
+        { q: "一沐日", strict: ["一沐日", "ANICEHOLIDAY"] },
+        { q: "牧夏 moocha", strict: ["牧夏", "moocha"] },
         { q: "50嵐 可不可", strict: ["50嵐", "五十嵐", "可不可"] },
         { q: "得正 麻古 迷客夏", strict: ["得正", "麻古", "迷客夏"] },
-        { q: "UG 烏弄 十二韻", strict: ["UG", "烏弄", "十二韻"] },
-        { q: "一沐日 清心福全 龜記", strict: ["一沐日", "清心", "龜記"] },
-        { q: "八曜和茶 五桐號 茶湯會", strict: ["八曜", "五桐號", "茶湯會"] },
-        { q: "大茗 TEA TOP 萬波", strict: ["大茗", "TEA TOP", "萬波"] },
-        { q: "CoCo 大苑子 鶴茶樓", strict: ["CoCo", "大苑子", "鶴茶樓"] },
-        { q: "珍煮丹 先喝道 春陽茶事", strict: ["珍煮丹", "先喝道", "春陽"] },
-        { q: "老賴 喫茶小舖 鮮茶道 貢茶", strict: ["老賴", "喫茶小舖", "鮮茶道", "貢茶", "Comebuy", "再睡5分鐘", "茶之魔手"] }
+        { q: "UG 歇腳亭 烏弄 十二韻", strict: ["UG", "歇腳亭", "烏弄", "十二韻"] },
+        { q: "清心福全 八曜和茶 五桐號", strict: ["清心", "八曜", "五桐號"] },
+        { q: "茶湯會 大茗 TEA TOP 萬波", strict: ["茶湯會", "大茗", "TEA TOP", "萬波"] },
+        { q: "CoCo 大苑子 鶴茶樓 珍煮丹", strict: ["CoCo", "大苑子", "鶴茶樓", "珍煮丹"] },
+        { q: "先喝道 春陽茶事 老賴 喫茶小舖", strict: ["先喝道", "春陽", "老賴", "喫茶小舖"] },
+        { q: "康青龍 Mr. Wish 白巷子 水巷茶弄", strict: ["康青龍", "Mr. Wish", "白巷子", "水巷茶弄"] },
+        { q: "甲文青 三分春色 拾汣茶屋 有飲 十盛", strict: ["甲文青", "三分春色", "拾汣茶屋", "有飲", "十盛"] },
+        { q: "一手私藏 鹿角巷 幸福堂 叮哥", strict: ["一手私藏", "鹿角巷", "幸福堂", "叮哥"] },
+        { q: "鮮茶道 日出茶太 Comebuy 貢茶 茶之魔手", strict: ["鮮茶道", "日出茶太", "Comebuy", "貢茶", "茶之魔手"] }
       ];
 
       const allResults = [];
@@ -931,7 +933,7 @@
       try {
         let rawList = [];
         if (cfg.engine === "HYBRID" && cfg.tomtomKey && !tomtomQuotaExhausted) {
-          document.getElementById('loadingMsg').innerText = "正在全面掃描附近連鎖與獨立飲料店...";
+          document.getElementById('loadingMsg').innerText = "正在掃描 70+ 連鎖與獨立飲料店...";
           const [ttRes, osmRes] = await Promise.allSettled([
             queryTomTomPlaces(lat, lng, radiusKm, cfg.tomtomKey),
             queryOsmStores(lat, lng, radiusKm)
@@ -1248,9 +1250,19 @@
       );
     }
 
+    // 地址自動清洗：移除郵遞區號、將「臺」轉為「台」、移除「XX里」，大幅提升龍井區新東里等完整地址解析成功率
+    function normalizeTaiwanAddress(raw) {
+      return raw
+        .replace(/^\d{3,6}\s*/, "")
+        .replace(/臺/g, "台")
+        .replace(/([\u4e00-\u9fa5]{1,3}(?:區|鄉|鎮|市))[\u4e00-\u9fa5]{1,3}(?:里|村)/, "$1")
+        .trim();
+    }
+
     async function searchByAddress() {
-      const q = document.getElementById('addressInput').value.trim();
-      if (!q) return;
+      const rawQ = document.getElementById('addressInput').value.trim();
+      if (!rawQ) return;
+      const q = normalizeTaiwanAddress(rawQ);
       document.getElementById('statusText').innerText = "正在搜尋地址...";
       const cfg = getEngineConfig();
       try {
