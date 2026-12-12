@@ -3,98 +3,124 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>手搖飲雷達 v2.4｜台灣連鎖完整全菜單與附近飲料店查詢</title>
+  <title>手搖飲雷達 v3.0｜附近飲料店與團購點餐</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- 載入外部完整全菜單資料庫 -->
-  <script src="./menus.js?v=2.4"></script>
+  <script src="./menus.js?v=3.0"></script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    :root {
+      --ios-bg: #F2F2F7;
+      --ios-card: #FFFFFF;
+      --ios-green: #007A5E;
+      --ios-blue: #007AFF;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: var(--ios-bg);
+      color: #1C1C1E;
+      -webkit-tap-highlight-color: transparent;
+    }
     #map { height: 100%; width: 100%; z-index: 1; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .ios-glass {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+    .ios-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+    }
+    .ios-segmented {
+      background: rgba(118, 118, 128, 0.12);
+      border-radius: 10px;
+      padding: 2px;
+    }
+    .ios-seg-active {
+      background: #FFFFFF;
+      color: #1C1C1E;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 1px rgba(0,0,0,0.04);
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+<body class="h-screen flex flex-col overflow-hidden select-none">
 
-  <!-- 頂部搜尋與控制列 -->
-  <header class="bg-white border-b border-slate-200 px-3 py-2.5 shadow-sm z-20 shrink-0">
+  <!-- Apple 質感毛玻璃頂部導覽列（精簡高度，釋放瀏覽空間） -->
+  <header class="ios-glass border-b border-black/[0.08] px-3.5 pt-2.5 pb-2 z-20 shrink-0">
     <div class="max-w-7xl mx-auto space-y-2">
-      <!-- 第一列：標題、版本號與圖資設定 -->
+      <!-- 第一列：極簡品牌標題 + 進階設定 + 購物袋 -->
       <div class="flex items-center justify-between">
-        <div class="flex items-center gap-1.5">
-          <span class="text-xl">🧋</span>
-          <h1 class="font-bold text-base text-emerald-800">手搖飲雷達</h1>
-          <span id="appVersionBadge" class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide">v2.4</span>
-          <span id="dbCountBadge" class="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium hidden sm:inline">完整全菜單庫</span>
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
+          <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
+          <span class="text-[10px] font-semibold text-neutral-400 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.0</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          <button id="apiConfigBtn" onclick="openApiConfigModal()" class="px-2 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold">
-            ✅ TomTom圖資
+
+        <div class="flex items-center gap-2">
+          <button onclick="openApiConfigModal()" title="圖資與系統設定"
+                  class="w-8 h-8 rounded-full bg-black/[0.05] active:bg-black/[0.1] flex items-center justify-center text-neutral-600 text-sm transition">
+            ⚙️
           </button>
-          <button onclick="openCartModal()" class="relative p-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-medium">
-            🛍️ <span id="topCartCount" class="font-bold">0</span>
+          <button onclick="openCartModal()"
+                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 active:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition">
+            <span>訂購單</span>
+            <span id="topCartCount" class="bg-white text-emerald-700 px-1.5 py-0.2 rounded-full text-[11px] font-bold">0</span>
           </button>
         </div>
       </div>
 
-      <!-- 第二列：目前位置 + 地址搜尋 -->
+      <!-- 第二列：iOS 圓角搜尋列（整合定位按鈕與半徑快速切換） -->
       <div class="flex items-center gap-1.5">
-        <button onclick="useCurrentLocation()" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-medium whitespace-nowrap">
-          📍 目前位置
-        </button>
-        <input id="addressInput" type="text" value="台中市西屯區科園一路" placeholder="輸入地址或地標..."
-               onkeydown="if(event.key==='Enter') searchByAddress()"
-               class="flex-1 min-w-0 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <button onclick="searchByAddress()" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium whitespace-nowrap">
-          搜尋
-        </button>
+        <div class="flex-1 flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 transition">
+          <button onclick="useCurrentLocation()" title="使用目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
+          <input id="addressInput" type="text" value="台中市西屯區科園一路" placeholder="搜尋地址、商圈或地標..."
+                 onkeydown="if(event.key==='Enter') searchByAddress()"
+                 class="flex-1 min-w-0 bg-transparent text-[13px] text-neutral-900 placeholder-neutral-400 focus:outline-none select-text" />
+          <button onclick="searchByAddress()" class="text-xs font-semibold text-emerald-700 pl-1.5 whitespace-nowrap">搜尋</button>
+        </div>
+
+        <!-- 精簡半徑選擇器 -->
+        <select id="radiusSelect" onchange="fetchNearbyDrinks(currentLat, currentLng, currentLabel)"
+                class="bg-black/[0.06] text-neutral-700 text-xs font-semibold px-2 py-2 rounded-xl focus:outline-none">
+          <option value="0.5">500m</option>
+          <option value="1.0">1 km</option>
+          <option value="1.5" selected>1.5 km</option>
+          <option value="2.0">2 km</option>
+          <option value="3.0">3 km</option>
+        </select>
       </div>
 
-      <!-- 第三列：半徑滑桿 -->
-      <div class="flex items-center gap-2 bg-slate-100 px-2.5 py-1 rounded-lg">
-        <span class="text-xs text-slate-600 whitespace-nowrap">半徑</span>
-        <input id="radiusSlider" type="range" min="0.5" max="3.0" step="0.5" value="1.5"
-               oninput="document.getElementById('radiusVal').innerText = parseFloat(this.value).toFixed(1) + ' km'"
-               onchange="fetchNearbyDrinks(currentLat, currentLng, currentLabel)"
-               class="flex-1 accent-emerald-600" />
-        <span id="radiusVal" class="text-xs font-bold text-emerald-700 w-12 text-right">1.5 km</span>
-      </div>
-
-      <!-- 第四列：快速測試地標 -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <button onclick="quickSearch(24.1818, 120.6168, '台中市西屯區科園一路')" class="px-2 py-0.5 bg-white border border-slate-200 rounded-full text-[11px] text-slate-600 whitespace-nowrap">📍 中科科園一路</button>
-        <button onclick="quickSearch(24.1788, 120.6465, '台中逢甲夜市')" class="px-2 py-0.5 bg-white border border-slate-200 rounded-full text-[11px] text-slate-600 whitespace-nowrap">📍 台中逢甲</button>
-        <button onclick="quickSearch(25.0339, 121.5644, '台北信義商圈')" class="px-2 py-0.5 bg-white border border-slate-200 rounded-full text-[11px] text-slate-600 whitespace-nowrap">📍 台北信義</button>
-        <button onclick="quickSearch(22.6696, 120.3023, '高雄巨蛋')" class="px-2 py-0.5 bg-white border border-slate-200 rounded-full text-[11px] text-slate-600 whitespace-nowrap">📍 高雄巨蛋</button>
-      </div>
-
-      <!-- 第五列：動態品牌下拉選單 + 篩選條件 -->
-      <div class="flex items-center gap-2 pt-0.5">
+      <!-- 第三列：橫向滑動快選膠囊（地標 + 品牌篩選） -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <select id="brandFilterSelect" onchange="renderStores()"
-                class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-900 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
-          <option value="ALL">全部店家 (0)</option>
+                class="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200/80 rounded-full text-xs font-semibold focus:outline-none shrink-0">
+          <option value="ALL">全部品牌 (0)</option>
         </select>
 
-        <label class="flex items-center gap-1 text-xs text-slate-600 cursor-pointer shrink-0">
-          <input id="onlyMenuCheckbox" type="checkbox" onchange="updateBrandDropdown(); renderStores();" class="rounded text-emerald-600" />
-          <span>僅有菜單</span>
+        <label class="flex items-center gap-1 px-2.5 py-1 bg-white border border-black/[0.08] rounded-full text-xs text-neutral-700 font-medium cursor-pointer shrink-0">
+          <input id="onlyMenuCheckbox" type="checkbox" onchange="updateBrandDropdown(); renderStores();" class="accent-emerald-600 rounded" />
+          <span>有菜單</span>
         </label>
+
+        <span class="text-neutral-300">|</span>
+
+        <button onclick="quickSearch(24.1818, 120.6168, '台中市西屯區科園一路')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">中科科園一路</button>
+        <button onclick="quickSearch(24.1788, 120.6465, '台中逢甲夜市')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台中逢甲</button>
+        <button onclick="quickSearch(25.0339, 121.5644, '台北信義商圈')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台北信義</button>
+        <button onclick="quickSearch(22.6696, 120.3023, '高雄巨蛋')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">高雄巨蛋</button>
       </div>
 
-      <!-- 第六列：狀態標籤與手機版分頁切換 -->
-      <div class="flex items-center justify-between text-[10px]">
-        <span id="engineBadge" class="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold">TomTom 精準圖資</span>
-        <span id="regionBadge" class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">中南區定價</span>
-      </div>
-
-      <div class="grid grid-cols-2 gap-1.5 md:hidden pt-0.5">
-        <button id="tabListBtn" onclick="switchMobileTab('list')" class="py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-semibold">
-          ☰ 店家列表 (<span id="mobileListCount">0</span>)
+      <!-- 第四列：iOS 原生風格 Segmented Control 分段切換器（手機版顯示） -->
+      <div class="ios-segmented grid grid-cols-2 md:hidden">
+        <button id="tabListBtn" onclick="switchMobileTab('list')" class="ios-seg-active py-1 rounded-[8px] text-xs font-semibold transition">
+          店家列表 (<span id="mobileListCount">0</span>)
         </button>
-        <button id="tabMapBtn" onclick="switchMobileTab('map')" class="py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold">
-          🗺️ 地圖檢視
+        <button id="tabMapBtn" onclick="switchMobileTab('map')" class="py-1 rounded-[8px] text-xs font-medium text-neutral-500 transition">
+          地圖檢視
         </button>
       </div>
     </div>
@@ -102,245 +128,252 @@
 
   <!-- 主內容區 -->
   <main class="flex-1 flex overflow-hidden relative">
-    <aside id="listPanel" class="w-full md:w-96 bg-white border-r border-slate-200 flex flex-col z-10">
-      <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-xs text-slate-600">
-        <span id="statusText" class="truncate">中心：台中市西屯區科園一路</span>
-        <span id="countBadge" class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold shrink-0">0 家</span>
+    <!-- 左側列表區 -->
+    <aside id="listPanel" class="w-full md:w-[400px] bg-[#F2F2F7] md:border-r md:border-black/[0.08] flex flex-col z-10">
+      <!-- 極簡位置狀態條 -->
+      <div class="px-4 py-1.5 flex justify-between items-center text-[11px] text-neutral-500">
+        <span id="statusText" class="truncate">台中市西屯區科園一路</span>
+        <span id="countBadge" class="font-semibold text-neutral-600 shrink-0">0 間門市</span>
       </div>
 
-      <div id="loadingBox" class="hidden p-8 text-center text-slate-500 text-xs">
-        <div class="animate-spin inline-block w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full mb-2"></div>
-        <p id="loadingMsg">正在全面掃描附近手搖飲與電話...</p>
+      <!-- 載入中 -->
+      <div id="loadingBox" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-neutral-400 text-xs">
+        <div class="animate-spin w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full mb-2.5"></div>
+        <p id="loadingMsg">正在搜尋附近飲料店...</p>
       </div>
 
-      <div id="errorBox" class="hidden m-3 p-4 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 space-y-2">
-        <div class="font-bold">⚠️ 查詢發生錯誤</div>
-        <p id="errorMsg" class="leading-relaxed"></p>
-        <button onclick="fetchNearbyDrinks(currentLat, currentLng, currentLabel, true)" class="px-3 py-1.5 bg-red-600 text-white rounded-lg font-medium">
-          重新嘗試查詢
+      <!-- 錯誤提示 -->
+      <div id="errorBox" class="hidden m-3.5 ios-card p-4 text-xs text-red-600 space-y-2.5 border border-red-100">
+        <div class="font-bold text-sm">無法取得店家資料</div>
+        <p id="errorMsg" class="text-neutral-600 leading-relaxed"></p>
+        <button onclick="fetchNearbyDrinks(currentLat, currentLng, currentLabel, true)" class="px-4 py-2 bg-red-500 text-white rounded-xl font-semibold">
+          重新嘗試
         </button>
       </div>
 
-      <div id="storeList" class="flex-1 overflow-y-auto p-3 space-y-2.5"></div>
+      <!-- 店家卡片清單 -->
+      <div id="storeList" class="flex-1 overflow-y-auto px-3.5 pb-6 space-y-2.5"></div>
     </aside>
 
+    <!-- 右側地圖區 -->
     <section id="mapPanel" class="hidden md:block flex-1 relative">
       <div id="map"></div>
     </section>
 
-    <!-- 菜單抽屜 -->
-    <div id="menuDrawer" class="fixed inset-0 md:inset-y-0 md:left-auto md:w-full md:max-w-md bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-30 flex flex-col">
-      <div class="p-4 bg-emerald-700 text-white flex justify-between items-start shrink-0">
-        <div class="pr-2">
-          <span id="drawerSourceBadge" class="inline-block text-[11px] px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-100 mb-1"></span>
-          <h2 id="drawerStoreName" class="text-lg font-bold leading-snug"></h2>
-          <p id="drawerAddress" class="text-xs text-emerald-100 mt-1 leading-relaxed"></p>
-        </div>
-        <button onclick="closeDrawer()" class="text-white/90 hover:text-white text-2xl leading-none p-1">&times;</button>
-      </div>
-
-      <div class="px-4 py-2.5 bg-emerald-50 border-b border-emerald-100 flex items-center justify-between gap-2 shrink-0">
-        <div class="min-w-0">
-          <span class="text-[11px] text-slate-500 block">訂購專線</span>
-          <span id="drawerPhone" class="font-bold text-slate-800 text-sm"></span>
-        </div>
-        <div class="flex gap-1.5 shrink-0">
-          <a id="drawerGmapBtn" href="#" target="_blank" rel="noopener" class="px-2.5 py-1.5 bg-white border border-slate-300 text-slate-700 text-xs font-medium rounded-lg">
-            🗺️ Google核對
-          </a>
-          <button onclick="openEditStoreModal()" class="px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-700 text-xs font-medium rounded-lg">
-            ✏️ 補齊資料
+    <!-- Apple 質感全高菜單抽屜 -->
+    <div id="menuDrawer" class="fixed inset-0 md:inset-y-0 md:left-auto md:w-full md:max-w-[440px] bg-[#F2F2F7] shadow-2xl transform translate-x-full transition-transform duration-300 ease-out z-30 flex flex-col">
+      <!-- 抽屜頂部：店家資訊卡片 -->
+      <div class="ios-glass border-b border-black/[0.08] px-4 pt-3.5 pb-3 shrink-0">
+        <div class="flex justify-between items-start gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span id="drawerSourceBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800"></span>
+            </div>
+            <h2 id="drawerStoreName" class="text-lg font-bold text-neutral-900 leading-snug truncate"></h2>
+            <p id="drawerAddress" class="text-xs text-neutral-500 mt-0.5 leading-relaxed select-text"></p>
+          </div>
+          <button onclick="closeDrawer()" class="w-8 h-8 rounded-full bg-black/[0.06] active:bg-black/[0.12] flex items-center justify-center text-neutral-600 text-lg shrink-0">
+            ✕
           </button>
-          <a id="drawerCallBtn" href="#" class="px-3 py-1.5 bg-emerald-600 text-white text-xs font-medium rounded-lg">
-            📞 撥號
+        </div>
+
+        <!-- 快捷操作按鈕列（撥號 / 補齊 / Google核對） -->
+        <div class="flex items-center gap-2 mt-3">
+          <a id="drawerCallBtn" href="#" class="flex-1 py-2 px-3 bg-emerald-600 active:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs transition">
+            <span>📞</span>
+            <span id="drawerPhone">撥打訂購電話</span>
+          </a>
+          <button onclick="openEditStoreModal()" class="py-2 px-3 bg-white border border-black/[0.08] active:bg-neutral-100 text-neutral-700 rounded-xl text-xs font-semibold shrink-0">
+            ✏️ 補齊
+          </button>
+          <a id="drawerGmapBtn" href="#" target="_blank" rel="noopener" class="py-2 px-3 bg-white border border-black/[0.08] active:bg-neutral-100 text-neutral-700 rounded-xl text-xs font-semibold shrink-0">
+            🗺️ 地圖
           </a>
         </div>
-      </div>
 
-      <div class="p-2.5 border-b border-slate-200 bg-white shrink-0">
-        <input id="menuSearchInput" type="text" placeholder="搜尋店內品項（例如：烏龍、波霸、拿鐵、粉粿）..."
-               oninput="renderMenuItems()"
-               class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      </div>
-
-      <div id="drawerMenuContent" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
-
-      <!-- 底部團購試算與複製 LINE 區塊 -->
-      <div class="p-3 bg-slate-100 border-t border-slate-200 shrink-0">
-        <div class="flex justify-between items-center text-xs mb-1.5">
-          <span class="font-bold text-slate-700">🛒 本店團購試算（<span id="cartCount">0</span> 杯）</span>
-          <span class="font-bold text-emerald-700 text-sm">總計 $<span id="cartTotal">0</span></span>
+        <!-- 店內搜尋 + 系列快速跳轉膠囊列 -->
+        <div class="mt-2.5 space-y-2">
+          <div class="flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5">
+            <span class="text-neutral-400 text-xs pr-1.5">🔍</span>
+            <input id="menuSearchInput" type="text" placeholder="搜尋店內品項（烏龍、波霸、拿鐵...）"
+                   oninput="renderMenuItems()"
+                   class="w-full bg-transparent text-xs text-neutral-800 placeholder-neutral-400 focus:outline-none select-text" />
+          </div>
+          <div id="categoryJumpBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
         </div>
-        <div id="cartItems" class="text-xs text-slate-700 max-h-24 overflow-y-auto mb-2 space-y-1"></div>
+      </div>
+
+      <!-- 菜單清單滾動區 -->
+      <div id="drawerMenuContent" class="flex-1 overflow-y-auto px-3.5 py-3 space-y-4"></div>
+
+      <!-- 底部懸浮團購試算與複製 LINE 面板 -->
+      <div class="ios-glass border-t border-black/[0.08] px-4 pt-2.5 pb-4 shrink-0">
+        <div class="flex justify-between items-center mb-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-neutral-800">團購清單</span>
+            <span class="text-[11px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded-full font-bold"><span id="cartCount">0</span> 杯</span>
+          </div>
+          <span class="font-bold text-emerald-700 text-base">$<span id="cartTotal">0</span></span>
+        </div>
+
+        <div id="cartItems" class="text-xs text-neutral-700 max-h-28 overflow-y-auto mb-2.5 space-y-1.5"></div>
+
         <div class="flex gap-2">
-          <button onclick="clearCart()" class="px-3 py-1.5 bg-white border border-slate-300 text-slate-600 rounded text-xs">清空</button>
-          <button onclick="copyOrderText()" class="flex-1 py-1.5 bg-emerald-600 text-white rounded text-xs font-semibold">📋 複製 LINE 訂購單</button>
+          <button onclick="clearCart()" class="px-3.5 py-2.5 bg-black/[0.06] active:bg-black/[0.12] text-neutral-600 rounded-xl text-xs font-semibold">
+            清空
+          </button>
+          <button onclick="copyOrderText()" class="flex-1 py-2.5 bg-emerald-600 active:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs">
+            複製 LINE 團購單
+          </button>
         </div>
       </div>
     </div>
   </main>
 
-  <!-- 甜度、冰塊與加料客製化彈窗 -->
-  <div id="drinkOptionModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-4 space-y-3.5 shadow-2xl">
-      <div class="flex justify-between items-start border-b border-slate-100 pb-2.5">
+  <!-- iOS Bottom Sheet 風格：甜度、冰塊與加料客製化彈窗 -->
+  <div id="drinkOptionModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="w-10 h-1 bg-neutral-200 rounded-full mx-auto sm:hidden -mt-2 mb-1"></div>
+
+      <div class="flex justify-between items-start">
         <div>
-          <span class="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold" id="optSizeBadge">大杯 L</span>
-          <h3 class="font-bold text-base text-slate-800 mt-1" id="optDrinkName">茉莉綠茶</h3>
+          <span class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md font-bold" id="optSizeBadge">大杯 L</span>
+          <h3 class="font-bold text-lg text-neutral-900 mt-1" id="optDrinkName">茉莉綠茶</h3>
         </div>
-        <div class="text-right">
-          <span class="text-lg font-bold text-emerald-700">$<span id="optDrinkPrice">35</span></span>
-          <button onclick="closeOptionModal()" class="ml-2 text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+        <div class="flex items-center gap-2">
+          <span class="text-xl font-bold text-emerald-700">$<span id="optDrinkPrice">35</span></span>
+          <button onclick="closeOptionModal()" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center text-sm">✕</button>
         </div>
       </div>
 
+      <!-- 甜度 -->
       <div>
-        <div class="text-xs font-bold text-slate-700 mb-1.5">🍯 甜度選擇</div>
+        <div class="text-xs font-semibold text-neutral-500 mb-1.5">甜度</div>
         <div id="sugarOptions" class="grid grid-cols-4 gap-1.5 text-xs"></div>
       </div>
 
+      <!-- 冰塊 -->
       <div>
-        <div class="text-xs font-bold text-slate-700 mb-1.5">🧊 冰塊溫度</div>
+        <div class="text-xs font-semibold text-neutral-500 mb-1.5">冰塊溫度</div>
         <div id="iceOptions" class="grid grid-cols-4 gap-1.5 text-xs"></div>
       </div>
 
+      <!-- 訂購人 / 加料備註 -->
       <div>
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-xs font-bold text-slate-700">📝 備註 / 訂購人（選填）</span>
-          <div class="flex gap-1 text-[10px]">
-            <button type="button" onclick="appendNote('加波霸')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+波霸</button>
-            <button type="button" onclick="appendNote('加珍珠')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+珍珠</button>
-            <button type="button" onclick="appendNote('加椰果')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+椰果</button>
-            <button type="button" onclick="appendNote('加粉粿')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+粉粿</button>
+        <div class="flex justify-between items-center mb-1.5">
+          <span class="text-xs font-semibold text-neutral-500">訂購人 / 加料備註（選填）</span>
+          <div class="flex gap-1 text-[11px]">
+            <button type="button" onclick="appendNote('加波霸')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+波霸</button>
+            <button type="button" onclick="appendNote('加珍珠')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+珍珠</button>
+            <button type="button" onclick="appendNote('加椰果')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+椰果</button>
+            <button type="button" onclick="appendNote('加粉粿')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+粉粿</button>
           </div>
         </div>
-        <input id="optNoteInput" type="text" placeholder="例如：昭儒、或備註加料..."
-               class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <input id="optNoteInput" type="text" placeholder="輸入名字（如：昭儒）或加料備註..."
+               class="w-full px-3.5 py-2.5 bg-neutral-100 rounded-xl text-xs text-neutral-900 placeholder-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 select-text" />
       </div>
 
-      <div class="flex gap-2 pt-1">
-        <button onclick="closeOptionModal()" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl text-xs font-medium">取消</button>
-        <button onclick="confirmAddToCart()" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-sm">
-          確認加入訂購單
-        </button>
-      </div>
+      <button onclick="confirmAddToCart()" class="w-full py-3 bg-emerald-600 active:bg-emerald-700 text-white rounded-2xl text-sm font-bold shadow-sm transition">
+        加入訂購單
+      </button>
     </div>
   </div>
 
-  <!-- 圖資引擎設定彈窗 -->
-  <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3">
+  <!-- 進階設定彈窗（隱藏工程細節至齒輪內） -->
+  <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
       <div class="flex justify-between items-center">
-        <h3 class="font-bold text-base text-slate-800">⚙️ 選擇地圖與店家資料來源</h3>
-        <button onclick="document.getElementById('apiConfigModal').classList.add('hidden')" class="text-slate-400 text-xl">&times;</button>
+        <h3 class="font-bold text-base text-neutral-900">系統與圖資設定</h3>
+        <button onclick="document.getElementById('apiConfigModal').classList.add('hidden')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <div class="text-xs text-neutral-500 bg-neutral-50 p-2.5 rounded-xl flex justify-between">
+        <span>目前價格區域判定</span>
+        <span id="regionBadge" class="font-bold text-emerald-700">中南區定價</span>
       </div>
 
       <div class="space-y-2 text-xs">
-        <label class="flex items-start gap-2 p-2.5 border border-amber-200 bg-amber-50/40 rounded-xl cursor-pointer">
-          <input type="radio" name="engineChoice" value="TOMTOM" class="mt-0.5" />
+        <label class="flex items-start gap-2.5 p-3 border border-emerald-200 bg-emerald-50/40 rounded-2xl cursor-pointer">
+          <input type="radio" name="engineChoice" value="HYBRID" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
-            <div class="font-bold text-amber-900">1. TomTom Search API（預設・已內建共用金鑰）</div>
-            <div class="text-slate-600">每天 2,500 次免費，連鎖飲料店電話與門牌完整度高。</div>
-            <input id="tomtomKeyInput" type="password" placeholder="已內建預設金鑰（可自行覆蓋）"
-                   class="mt-1.5 w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+            <div class="font-bold text-neutral-900">TomTom 為主 ＋ OSM 為輔（預設推薦）</div>
+            <div class="text-neutral-500 mt-0.5">雙引擎交叉比對，自動補齊電話、門牌與新門市。</div>
+            <input id="tomtomKeyInput" type="password" placeholder="已內建共用金鑰"
+                   class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
         </label>
 
-        <label class="flex items-start gap-2 p-2.5 border rounded-xl cursor-pointer hover:bg-slate-50">
-          <input type="radio" name="engineChoice" value="OSM" class="mt-0.5" />
+        <label class="flex items-start gap-2.5 p-3 border border-neutral-200 rounded-2xl cursor-pointer">
+          <input type="radio" name="engineChoice" value="OSM" class="mt-0.5 accent-emerald-600" />
           <div>
-            <div class="font-bold text-slate-800">2. OpenStreetMap（完全免金鑰備援）</div>
-            <div class="text-slate-500">不限次數，但台灣部分店家缺乏電話號碼。</div>
+            <div class="font-bold text-neutral-900">僅使用 OpenStreetMap</div>
+            <div class="text-neutral-500 mt-0.5">免金鑰備援模式。</div>
           </div>
         </label>
 
-        <label class="flex items-start gap-2 p-2.5 border border-blue-200 bg-blue-50/40 rounded-xl cursor-pointer">
-          <input type="radio" name="engineChoice" value="GOOGLE" class="mt-0.5" />
+        <label class="flex items-start gap-2.5 p-3 border border-neutral-200 rounded-2xl cursor-pointer">
+          <input type="radio" name="engineChoice" value="GOOGLE" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
-            <div class="font-bold text-blue-900">3. Google Places API (New)（選用）</div>
-            <div class="text-slate-600">幾乎 100% 含電話與營業狀態（需貼入個人金鑰）。</div>
+            <div class="font-bold text-neutral-900">Google Places API (New)</div>
+            <div class="text-neutral-500 mt-0.5">需貼入個人 Google API Key。</div>
             <input id="googleKeyInput" type="password" placeholder="貼上 AIzaSy 開頭的 Google API Key..."
-                   class="mt-1.5 w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono" />
+                   class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
         </label>
       </div>
 
-      <div class="flex justify-end gap-2 pt-1">
-        <button onclick="document.getElementById('apiConfigModal').classList.add('hidden')" class="px-3 py-1.5 text-xs text-slate-600">取消</button>
-        <button onclick="saveApiConfig()" class="px-4 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold">套用並重新搜尋</button>
-      </div>
+      <button onclick="saveApiConfig()" class="w-full py-2.5 bg-emerald-600 text-white rounded-2xl text-xs font-bold">
+        儲存並重新搜尋
+      </button>
     </div>
   </div>
 
   <!-- 補齊店家資料彈窗 -->
-  <div id="editStoreModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3">
-      <h3 class="font-bold text-base text-slate-800">✏️ 補齊「<span id="editModalStoreName"></span>」資訊</h3>
-      <div class="space-y-2 text-xs">
+  <div id="editStoreModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-neutral-900">補齊「<span id="editModalStoreName"></span>」</h3>
+        <button onclick="document.getElementById('editStoreModal').classList.add('hidden')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center text-sm">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
         <div>
-          <label class="block text-slate-600 font-medium mb-1">訂購電話（選填，儲存後永久記住）</label>
+          <label class="block text-neutral-500 font-semibold mb-1">訂購電話（儲存後永久記住）</label>
           <input id="editPhoneInput" type="tel" placeholder="例如：04-2463-6018"
-                 class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+                 class="w-full px-3 py-2 bg-neutral-100 rounded-xl text-xs select-text" />
         </div>
         <div>
-          <label class="block text-slate-600 font-medium mb-1">完整門牌地址（選填）</label>
+          <label class="block text-neutral-500 font-semibold mb-1">完整門牌地址</label>
           <input id="editAddressInput" type="text" placeholder="例如：台中市西屯區西屯路三段164-9號"
-                 class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+                 class="w-full px-3 py-2 bg-neutral-100 rounded-xl text-xs select-text" />
         </div>
         <div>
-          <label class="block text-slate-600 font-medium mb-1">自訂菜單（選填，格式：<b>品名,中杯價,大杯價</b>）</label>
+          <label class="block text-neutral-500 font-semibold mb-1">自訂菜單（格式：<b>品名,中杯價,大杯價</b>）</label>
           <textarea id="editMenuTextarea" rows="4" placeholder="招牌紅茶,30,35&#10;珍珠奶茶,45,55"
-                    class="w-full p-2 border border-slate-300 rounded-lg text-xs font-mono"></textarea>
+                    class="w-full p-2.5 bg-neutral-100 rounded-xl text-xs font-mono select-text"></textarea>
         </div>
       </div>
-      <div class="flex justify-end gap-2">
-        <button onclick="document.getElementById('editStoreModal').classList.add('hidden')" class="px-3 py-1.5 text-xs text-slate-600">取消</button>
-        <button onclick="saveCustomStoreInfo()" class="px-4 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold">儲存到本地資料庫</button>
-      </div>
+      <button onclick="saveCustomStoreInfo()" class="w-full py-2.5 bg-emerald-600 text-white rounded-2xl text-xs font-bold">
+        儲存到本地資料庫
+      </button>
     </div>
   </div>
 
   <script>
     // ==========================================
-    // 0. 統一版本號、內建 TomTom 金鑰與外部菜單庫讀取
+    // 0. 系統設定與外部菜單庫讀取
     // ==========================================
-    const APP_VERSION = "v2.4";
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
-
-    document.title = `手搖飲雷達 ${APP_VERSION}｜台灣連鎖完整全菜單與附近飲料店查詢`;
-    document.getElementById("appVersionBadge").innerText = APP_VERSION;
-
     const BRAND_CATALOG = window.FULL_BRAND_CATALOG || {};
-    const brandCount = Object.keys(BRAND_CATALOG).length;
-    document.getElementById("dbCountBadge").innerText = brandCount > 0 ? `${brandCount}大品牌完整庫` : "未載入menus.js";
 
     function getEngineConfig() {
       const savedTomTom = (localStorage.getItem("tomtom_api_key") || "").trim();
+      let savedEngine = localStorage.getItem("drink_radar_engine") || "HYBRID";
+      if (savedEngine === "TOMTOM") savedEngine = "HYBRID";
       return {
-        engine: localStorage.getItem("drink_radar_engine") || "TOMTOM",
+        engine: savedEngine,
         tomtomKey: savedTomTom || DEFAULT_TOMTOM_KEY,
         googleKey: (localStorage.getItem("google_places_api_key") || "").trim()
       };
-    }
-
-    function updateEngineUI() {
-      const cfg = getEngineConfig();
-      const badge = document.getElementById("engineBadge");
-      const btn = document.getElementById("apiConfigBtn");
-
-      if (cfg.engine === "TOMTOM" && cfg.tomtomKey) {
-        badge.innerText = "TomTom 精準圖資";
-        badge.className = "bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold";
-        btn.innerText = "✅ TomTom圖資";
-      } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
-        badge.innerText = "Google 精準資料";
-        badge.className = "bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold";
-        btn.innerText = "✅ Google圖資";
-      } else {
-        badge.innerText = "OSM 免費圖資";
-        badge.className = "bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium";
-        btn.innerText = "⚙️ 圖資設定";
-      }
     }
 
     function openApiConfigModal() {
@@ -352,7 +385,7 @@
     }
 
     function saveApiConfig() {
-      const selected = Array.from(document.getElementsByName("engineChoice")).find(r => r.checked)?.value || "TOMTOM";
+      const selected = Array.from(document.getElementsByName("engineChoice")).find(r => r.checked)?.value || "HYBRID";
       const tomtomKey = document.getElementById("tomtomKeyInput").value.trim() || DEFAULT_TOMTOM_KEY;
       const googleKey = document.getElementById("googleKeyInput").value.trim();
       if (selected === "GOOGLE" && !googleKey) return alert("請貼入 Google API Key");
@@ -360,7 +393,6 @@
       localStorage.setItem("tomtom_api_key", tomtomKey);
       localStorage.setItem("google_places_api_key", googleKey);
       document.getElementById("apiConfigModal").classList.add("hidden");
-      updateEngineUI();
       Object.keys(memoryCache).forEach(k => delete memoryCache[k]);
       fetchNearbyDrinks(currentLat, currentLng, currentLabel, true);
     }
@@ -383,7 +415,7 @@
           return {
             brandKey,
             source: "A",
-            label: `${brandKey} 完整全菜單（${isNorth ? "北區價" : "中南區價"}）`,
+            label: `${brandKey} 完整菜單（${isNorth ? "北區價" : "中南區價"}）`,
             categories
           };
         }
@@ -392,21 +424,22 @@
     }
 
     // ==========================================
-    // 2. 狀態與地圖初始化
+    // 1. 狀態與地圖初始化
     // ==========================================
     let currentLat = 24.1818;
     let currentLng = 120.6168;
     let currentLabel = "台中市西屯區科園一路";
     let allStores = [];
     let selectedStore = null;
+    let cartStoreId = null; // 記錄目前購物車所屬店家，跨店瀏覽不清空
     let cart = [];
     const memoryCache = {};
     const addrCache = {};
 
-    const map = L.map('map').setView([currentLat, currentLng], 15);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const map = L.map('map', { zoomControl: false }).setView([currentLat, currentLng], 15);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors'
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
     }).addTo(map);
     let centerMarker = null;
     let radiusCircle = null;
@@ -466,47 +499,28 @@
 
       const sortedGroups = Object.entries(countMap).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-Hant"));
 
-      select.innerHTML = `<option value="ALL">全部店家 (${baseList.length} 間)</option>`;
+      select.innerHTML = `<option value="ALL">全部品牌 (${baseList.length})</option>`;
       sortedGroups.forEach(([groupName, cnt]) => {
         const opt = document.createElement("option");
         opt.value = groupName;
-        opt.textContent = `${groupName} (${cnt} 間)`;
+        opt.textContent = `${groupName} (${cnt})`;
         select.appendChild(opt);
       });
 
-      if (Array.from(select.options).some(o => o.value === prevVal)) {
-        select.value = prevVal;
-      } else {
-        select.value = "ALL";
-      }
+      select.value = Array.from(select.options).some(o => o.value === prevVal) ? prevVal : "ALL";
     }
 
     // ==========================================
-    // 3. TomTom 全方位多關鍵字並行掃描（解決只抓3家的問題）
+    // 2. TomTom + OSM 雙引擎查詢與交叉互補合併
     // ==========================================
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
-      // 同時查詢通用詞 + 台灣主流連鎖品牌，解決 TomTom 單一字面比對漏掉 50嵐/得正/迷客夏 的問題
       const queries = [
-        "飲料",
-        "茶飲",
-        "50嵐",
-        "得正",
-        "麻古",
-        "迷客夏",
-        "可不可",
-        "一沐日",
-        "清心福全",
-        "龜記",
-        "八曜和茶",
-        "五桐號",
-        "茶湯會",
-        "CoCo",
-        "大苑子",
-        "鶴茶樓"
+        "飲料", "茶飲", "50嵐", "得正", "麻古", "迷客夏",
+        "可不可", "一沐日", "清心福全", "龜記", "八曜和茶",
+        "五桐號", "茶湯會", "CoCo", "大苑子", "鶴茶樓"
       ];
 
-      // 分 4 批微錯開請求，避免觸發 TomTom 免費版每秒 5 次的 QPS 速率限制
       const allResults = [];
       const batchSize = 4;
       for (let i = 0; i < queries.length; i += batchSize) {
@@ -516,83 +530,34 @@
             try {
               const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=30&countrySet=TW&language=zh-TW`;
               const resp = await fetch(url);
-              if (!resp.ok) {
-                if (i === 0 && resp.status === 403) {
-                  throw new Error("TomTom 拒絕存取 (403)：請確認白名單是否已加入 zahoru.github.io 且啟用 Search API");
-                }
-                return [];
-              }
+              if (!resp.ok) return [];
               const data = await resp.json();
               return data.results || [];
-            } catch (e) {
-              if (e.message.includes("403")) throw e;
+            } catch (_) {
               return [];
             }
           })
         );
         batchResponses.forEach(list => allResults.push(...list));
-        if (i + batchSize < queries.length) {
-          await new Promise(r => setTimeout(r, 220));
-        }
+        if (i + batchSize < queries.length) await new Promise(r => setTimeout(r, 200));
       }
 
-      // 過濾非飲料店雜訊（排除純便利商店/餐廳，保留手搖飲與茶館）
       const excludeKeywords = ["7-ELEVEN", "全家便利", "萊爾富", "OK超商", "加油站", "停車場", "銀行", "診所", "藥局"];
 
       return allResults
         .filter(r => {
           const name = r.poi?.name || "";
-          if (!name) return false;
-          if (excludeKeywords.some(ex => name.includes(ex))) return false;
-          return true;
+          return name && !excludeKeywords.some(ex => name.includes(ex));
         })
         .map(r => ({
-          id: r.id,
+          id: "TT_" + r.id,
+          sourceTag: "TomTom",
           name: r.poi?.name || "未命名飲料店",
           lat: r.position?.lat,
           lng: r.position?.lon,
-          phone: r.poi?.phone || "",
-          address: r.address?.freeformAddress || "",
-          rating: null,
-          openNow: undefined
+          phone: (r.poi?.phone || "").trim(),
+          address: (r.address?.freeformAddress || "").trim()
         }));
-    }
-
-    async function queryGooglePlaces(lat, lng, radiusKm, apiKey) {
-      const url = "https://places.googleapis.com/v1/places:searchText";
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": apiKey,
-          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.nationalPhoneNumber,places.rating,places.currentOpeningHours.openNow"
-        },
-        body: JSON.stringify({
-          textQuery: "手搖飲 飲料店 茶飲",
-          languageCode: "zh-TW",
-          maxResultCount: 20,
-          locationBias: {
-            circle: {
-              center: { latitude: lat, longitude: lng },
-              radius: Math.round(radiusKm * 1000)
-            }
-          }
-        })
-      });
-
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error?.message || `Google API 錯誤 (HTTP ${resp.status})`);
-
-      return (data.places || []).map(p => ({
-        id: p.id,
-        name: p.displayName?.text || "未命名飲料店",
-        lat: p.location?.latitude,
-        lng: p.location?.longitude,
-        phone: p.nationalPhoneNumber || "",
-        address: (p.formattedAddress || "").replace(/^\d{3,6}\s*台灣/, ""),
-        rating: p.rating || null,
-        openNow: p.currentOpeningHours?.openNow
-      }));
     }
 
     async function queryOsmStores(lat, lng, radiusKm) {
@@ -609,7 +574,7 @@
 
       const requests = endpoints.map(async (endpoint) => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 12000);
+        const timer = setTimeout(() => controller.abort(), 11000);
         try {
           const resp = await fetch(endpoint, {
             method: "POST",
@@ -630,15 +595,88 @@
 
       const elements = await Promise.any(requests);
       return elements.map(el => ({
-        id: el.id,
-        name: el.tags?.name || el.tags?.["name:zh"] || "",
+        id: "OSM_" + el.id,
+        sourceTag: "OSM",
+        name: (el.tags?.name || el.tags?.["name:zh"] || "").trim(),
         lat: el.lat || el.center?.lat,
         lng: el.lon || el.center?.lon,
-        phone: el.tags?.phone || el.tags?.["contact:phone"] || el.tags?.["phone:mobile"] || "",
-        address: buildAddressFromTags(el.tags || {}),
-        rating: null,
-        openNow: undefined
+        phone: (el.tags?.phone || el.tags?.["contact:phone"] || el.tags?.["phone:mobile"] || "").trim(),
+        address: buildAddressFromTags(el.tags || {})
       }));
+    }
+
+    async function queryGooglePlaces(lat, lng, radiusKm, apiKey) {
+      const url = "https://places.googleapis.com/v1/places:searchText";
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": apiKey,
+          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.nationalPhoneNumber"
+        },
+        body: JSON.stringify({
+          textQuery: "手搖飲 飲料店 茶飲",
+          languageCode: "zh-TW",
+          maxResultCount: 20,
+          locationBias: {
+            circle: {
+              center: { latitude: lat, longitude: lng },
+              radius: Math.round(radiusKm * 1000)
+            }
+          }
+        })
+      });
+
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error?.message || `Google API 錯誤 (HTTP ${resp.status})`);
+
+      return (data.places || []).map(p => ({
+        id: "GG_" + p.id,
+        sourceTag: "Google",
+        name: p.displayName?.text || "未命名飲料店",
+        lat: p.location?.latitude,
+        lng: p.location?.longitude,
+        phone: p.nationalPhoneNumber || "",
+        address: (p.formattedAddress || "").replace(/^\d{3,6}\s*台灣/, "")
+      }));
+    }
+
+    function isSamePhysicalStore(a, b) {
+      const distKm = haversineKm(a.lat, a.lng, b.lat, b.lng);
+      if (distKm > 0.12) return false;
+      const groupA = extractBrandGroup(a.name);
+      const groupB = extractBrandGroup(b.name);
+      if (groupA && groupB && groupA === groupB) return true;
+      const cleanA = a.name.replace(/\s+/g, "").toLowerCase();
+      const cleanB = b.name.replace(/\s+/g, "").toLowerCase();
+      return cleanA.includes(cleanB) || cleanB.includes(cleanA);
+    }
+
+    function mergeTomTomAndOsm(ttList, osmList) {
+      const merged = [];
+      ttList.forEach(tt => {
+        if (!tt.name || !tt.lat || !tt.lng) return;
+        const dup = merged.find(m => m.id === tt.id || isSamePhysicalStore(m, tt));
+        if (dup) {
+          if (!dup.phone && tt.phone) dup.phone = tt.phone;
+          if (!dup.address && tt.address) dup.address = tt.address;
+        } else {
+          merged.push({ ...tt });
+        }
+      });
+
+      osmList.forEach(osm => {
+        if (!osm.name || !osm.lat || !osm.lng) return;
+        const match = merged.find(m => isSamePhysicalStore(m, osm));
+        if (match) {
+          if (!match.phone && osm.phone) match.phone = osm.phone;
+          if (!match.address && osm.address) match.address = osm.address;
+          if (osm.name.length > match.name.length && osm.name.includes(match.name)) match.name = osm.name;
+        } else {
+          merged.push({ ...osm });
+        }
+      });
+      return merged;
     }
 
     async function reverseGeocodeStore(storeId) {
@@ -670,18 +708,18 @@
       currentLng = lng;
       currentLabel = label;
 
-      const radiusKm = parseFloat(document.getElementById('radiusSlider').value);
+      const radiusKm = parseFloat(document.getElementById('radiusSelect').value);
       const radiusMeters = Math.round(radiusKm * 1000);
       const isNorth = isNorthTaiwan(lat);
       const cfg = getEngineConfig();
 
-      document.getElementById('regionBadge').innerText = isNorth ? "目前判定：北區定價" : "目前判定：中南區定價";
-      document.getElementById('statusText').innerText = `中心：${label}（半徑 ${radiusKm} km）`;
+      document.getElementById('regionBadge').innerText = isNorth ? "北區定價" : "中南區定價";
+      document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km`;
 
       if (centerMarker) map.removeLayer(centerMarker);
       if (radiusCircle) map.removeLayer(radiusCircle);
       centerMarker = L.marker([lat, lng]).addTo(map);
-      radiusCircle = L.circle([lat, lng], { radius: radiusMeters, color: '#059669', fillColor: '#10b981', fillOpacity: 0.1 }).addTo(map);
+      radiusCircle = L.circle([lat, lng], { radius: radiusMeters, color: '#059669', fillColor: '#10b981', fillOpacity: 0.08, weight: 1.5 }).addTo(map);
       map.fitBounds(radiusCircle.getBounds());
 
       const cacheKey = `${cfg.engine}_${lat.toFixed(4)}_${lng.toFixed(4)}_${radiusMeters}`;
@@ -698,14 +736,23 @@
 
       try {
         let rawList = [];
-        if (cfg.engine === "TOMTOM" && cfg.tomtomKey) {
-          document.getElementById('loadingMsg').innerText = "正在透過 TomTom 全面掃描附近連鎖與在地飲料店...";
-          rawList = await queryTomTomPlaces(lat, lng, radiusKm, cfg.tomtomKey);
+        if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
+          document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店與電話...";
+          const [ttRes, osmRes] = await Promise.allSettled([
+            queryTomTomPlaces(lat, lng, radiusKm, cfg.tomtomKey),
+            queryOsmStores(lat, lng, radiusKm)
+          ]);
+          const ttList = ttRes.status === "fulfilled" ? ttRes.value : [];
+          const osmList = osmRes.status === "fulfilled" ? osmRes.value : [];
+          if (ttList.length === 0 && osmList.length === 0) {
+            throw new Error("目前無法連線至圖資伺服器，請稍後重試。");
+          }
+          rawList = mergeTomTomAndOsm(ttList, osmList);
         } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
-          document.getElementById('loadingMsg').innerText = "正在透過 Google Maps 抓取店家與真實電話...";
+          document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店...";
           rawList = await queryGooglePlaces(lat, lng, radiusKm, cfg.googleKey);
         } else {
-          document.getElementById('loadingMsg').innerText = "正在透過 OSM 搜尋附近飲料店...";
+          document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店...";
           rawList = await queryOsmStores(lat, lng, radiusKm);
         }
 
@@ -718,13 +765,13 @@
           if (dist > radiusKm) return null;
 
           const savedMeta = customMeta[item.name] || {};
-          const finalPhone = savedMeta.phone || item.phone || "未登錄電話";
+          const finalPhone = savedMeta.phone || item.phone || "";
           const finalAddr = savedMeta.address || item.address || "";
           const brandGroup = extractBrandGroup(item.name);
 
           let menuInfo = { source: "NONE", label: "尚未收錄菜單", categories: [] };
           if (customMenus[item.name]) {
-            menuInfo = { source: "B", label: "自訂/在地收錄菜單", categories: customMenus[item.name] };
+            menuInfo = { source: "B", label: "在地收錄菜單", categories: customMenus[item.name] };
           } else {
             const matched = matchChainMenu(item.name, isNorth);
             if (matched) menuInfo = matched;
@@ -739,24 +786,13 @@
             lat: item.lat,
             lng: item.lng,
             distance: dist,
-            rating: item.rating,
-            openNow: item.openNow,
             menu: menuInfo
           };
         }).filter(Boolean);
 
-        // 依距離排序並依「ID 或 同名且距離小於 60 公尺」精準去重
-        const unique = [];
-        parsed.sort((a, b) => a.distance - b.distance).forEach(item => {
-          const isDup = unique.some(u =>
-            String(u.id) === String(item.id) ||
-            (u.name === item.name && Math.abs(u.distance - item.distance) < 0.06)
-          );
-          if (!isDup) unique.push(item);
-        });
-
-        allStores = unique;
-        memoryCache[cacheKey] = unique;
+        parsed.sort((a, b) => a.distance - b.distance);
+        allStores = parsed;
+        memoryCache[cacheKey] = parsed;
         updateBrandDropdown();
         renderStores();
       } catch (err) {
@@ -768,7 +804,7 @@
     }
 
     // ==========================================
-    // 4. 甜度、冰塊客製化規格選擇與團購試算
+    // 3. 訂購清單（支援跨店保留與 +1 快速加杯）
     // ==========================================
     const SUGAR_LEVELS = ["正常糖", "少糖", "半糖", "微糖", "二分糖", "一分糖", "無糖"];
     const ICE_LEVELS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "常溫", "熱飲"];
@@ -790,16 +826,14 @@
     }
 
     function renderOptionPills() {
-      const sugarBox = document.getElementById("sugarOptions");
-      sugarBox.innerHTML = SUGAR_LEVELS.map(s => {
+      document.getElementById("sugarOptions").innerHTML = SUGAR_LEVELS.map(s => {
         const active = pendingDrink.sugar === s;
-        return `<button type="button" onclick="selectSugar('${s}')" class="py-1.5 px-1 rounded-lg font-medium border ${active ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'bg-slate-50 text-slate-700 border-slate-200'}">${s}</button>`;
+        return `<button type="button" onclick="selectSugar('${s}')" class="py-2 px-1 rounded-xl font-semibold transition ${active ? 'bg-emerald-600 text-white shadow-xs' : 'bg-neutral-100 text-neutral-700'}">${s}</button>`;
       }).join("");
 
-      const iceBox = document.getElementById("iceOptions");
-      iceBox.innerHTML = ICE_LEVELS.map(i => {
+      document.getElementById("iceOptions").innerHTML = ICE_LEVELS.map(i => {
         const active = pendingDrink.ice === i;
-        return `<button type="button" onclick="selectIce('${i}')" class="py-1.5 px-1 rounded-lg font-medium border ${active ? 'bg-blue-600 text-white border-blue-600 font-bold' : 'bg-slate-50 text-slate-700 border-slate-200'}">${i}</button>`;
+        return `<button type="button" onclick="selectIce('${i}')" class="py-2 px-1 rounded-xl font-semibold transition ${active ? 'bg-blue-600 text-white shadow-xs' : 'bg-neutral-100 text-neutral-700'}">${i}</button>`;
       }).join("");
     }
 
@@ -813,7 +847,16 @@
     }
 
     function confirmAddToCart() {
-      if (!pendingDrink) return;
+      if (!pendingDrink || !selectedStore) return;
+
+      // 若購物車已有別家店的飲料，貼心確認是否切換店家
+      if (cart.length > 0 && cartStoreId && String(cartStoreId) !== String(selectedStore.id)) {
+        const ok = confirm(`購物車目前有另一家店的 ${cart.length} 杯飲料，要清空並改訂「${selectedStore.name}」嗎？`);
+        if (!ok) return;
+        cart = [];
+      }
+
+      cartStoreId = selectedStore.id;
       const note = document.getElementById("optNoteInput").value.trim();
       cart.push({
         name: pendingDrink.name,
@@ -827,25 +870,45 @@
       updateCartUI();
     }
 
-    function removeCartItem(index) {
-      cart.splice(index, 1);
+    // 快速「+1 複製同款」功能（適合辦公室揪團加點）
+    function duplicateCartItem(index) {
+      const item = cart[index];
+      if (!item) return;
+      cart.splice(index + 1, 0, { ...item, note: "" });
       updateCartUI();
     }
 
-    function clearCart() { cart = []; updateCartUI(); }
+    function removeCartItem(index) {
+      cart.splice(index, 1);
+      if (cart.length === 0) cartStoreId = null;
+      updateCartUI();
+    }
+
+    function clearCart() {
+      cart = [];
+      cartStoreId = null;
+      updateCartUI();
+    }
 
     function updateCartUI() {
       document.getElementById('cartCount').innerText = cart.length;
       document.getElementById('topCartCount').innerText = cart.length;
       document.getElementById('cartTotal').innerText = cart.reduce((s, i) => s + i.price, 0);
+
+      if (cart.length === 0) {
+        document.getElementById('cartItems').innerHTML = `<div class="text-center py-2 text-neutral-400 text-[11px]">點選上方飲料價格即可加入團購單</div>`;
+        return;
+      }
+
       document.getElementById('cartItems').innerHTML = cart.map((i, idx) => {
         const noteStr = i.note ? ` (${i.note})` : "";
         return `
-          <div class="flex justify-between items-center bg-white px-2 py-1 rounded border border-slate-200">
-            <span class="truncate pr-2">${idx+1}. <b>${i.name}</b>(${i.size})｜${i.sugar}・${i.ice}${noteStr}</span>
+          <div class="flex justify-between items-center bg-white px-2.5 py-1.5 rounded-xl shadow-2xs">
+            <span class="truncate pr-2 text-neutral-800">${idx+1}. <b>${i.name}</b>(${i.size})・${i.sugar}${i.ice}${noteStr}</span>
             <div class="flex items-center gap-1.5 shrink-0">
-              <span class="font-semibold text-emerald-700">$${i.price}</span>
-              <button onclick="removeCartItem(${idx})" class="text-slate-400 hover:text-red-500 font-bold px-1">&times;</button>
+              <span class="font-bold text-emerald-700">$${i.price}</span>
+              <button onclick="duplicateCartItem(${idx})" title="加點一杯同款" class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded-md text-[10px] font-bold active:bg-emerald-100">+1</button>
+              <button onclick="removeCartItem(${idx})" class="w-5 h-5 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center text-xs">✕</button>
             </div>
           </div>
         `;
@@ -853,11 +916,12 @@
     }
 
     function copyOrderText() {
-      if (!cart.length) return alert("請先點選飲料價格並選擇甜度冰塊加入試算");
+      if (!cart.length) return alert("請先點選飲料價格加入團購單");
+      const targetStore = allStores.find(s => String(s.id) === String(cartStoreId)) || selectedStore;
       const lines = [
-        `【${selectedStore.name} 訂購單】`,
-        `地址：${selectedStore.address || "未提供"}`,
-        `電話：${selectedStore.phone}`,
+        `【${targetStore.name} 訂購單】`,
+        `地址：${targetStore.address || "未提供"}`,
+        `電話：${targetStore.phone || "未提供"}`,
         "---"
       ];
       cart.forEach((i, idx) => {
@@ -866,11 +930,11 @@
       });
       lines.push("---", `共 ${cart.length} 杯，總計 $${cart.reduce((s, i) => s + i.price, 0)}`);
       navigator.clipboard.writeText(lines.join("\n"));
-      alert("已複製含甜度冰塊的訂購清單，可直接貼上 LINE！");
+      alert("已複製團購清單，可直接貼到 LINE 群組！");
     }
 
     // ==========================================
-    // 5. 列表渲染與其他互動功能
+    // 4. Apple 質感卡片列表與菜單抽屜渲染
     // ==========================================
     function renderStores() {
       const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
@@ -881,7 +945,7 @@
         filtered = filtered.filter(s => s.brandGroup === selectedBrand);
       }
 
-      document.getElementById('countBadge').innerText = `${filtered.length} 家`;
+      document.getElementById('countBadge').innerText = `${filtered.length} 間門市`;
       document.getElementById('mobileListCount').innerText = filtered.length;
 
       const listEl = document.getElementById('storeList');
@@ -889,43 +953,46 @@
       storeMarkers.clearLayers();
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">找不到符合條件的飲料店，請切換下拉選單為「全部店家」或取消勾選「僅有菜單」。</div>`;
+        listEl.innerHTML = `<div class="ios-card p-8 text-center text-neutral-400 text-xs">找不到符合條件的飲料店，請切換篩選條件或調大搜尋半徑。</div>`;
         return;
       }
 
       filtered.forEach(store => {
-        let badge = `<span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">無菜單（點入可補齊）</span>`;
-        if (store.menu.source === "A") badge = `<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">完整全菜單</span>`;
-        if (store.menu.source === "B") badge = `<span class="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">在地收錄庫</span>`;
-
-        const ratingHtml = store.rating ? `<span class="text-[11px] text-amber-500 font-bold">★ ${store.rating}</span>` : "";
-        const openHtml = store.openNow === true
-          ? `<span class="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">營業中</span>`
-          : (store.openNow === false ? `<span class="text-[10px] text-red-600 bg-red-50 px-1.5 py-0.5 rounded">休息中</span>` : "");
+        const hasMenu = store.menu.source !== "NONE";
+        const badge = hasMenu
+          ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">${store.menu.source === "A" ? "完整菜單" : "自訂菜單"}</span>`
+          : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500 font-medium">可搜菜單</span>`;
 
         const addrHtml = store.address
-          ? `<p class="text-xs text-slate-600 mt-1.5 leading-snug">📍 ${store.address}</p>`
-          : `<p class="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5">
-               <span>📍 未填門牌</span>
-               <button onclick="event.stopPropagation(); reverseGeocodeStore('${store.id}')" class="text-emerald-700 underline font-medium">反查地址</button>
+          ? `<p class="text-xs text-neutral-500 mt-1 truncate">📍 ${store.address}</p>`
+          : `<p class="text-xs text-neutral-400 mt-1 flex items-center gap-1.5">
+               <span>📍 未登錄門牌</span>
+               <button onclick="event.stopPropagation(); reverseGeocodeStore('${store.id}')" class="text-emerald-700 font-semibold">反查地址</button>
              </p>`;
 
-        const hasValidPhone = (store.phone || "").replace(/[^0-9]/g, '').length >= 7;
-        const phoneHtml = hasValidPhone
-          ? `<p class="text-xs text-emerald-800 font-semibold mt-1">📞 ${store.phone}</p>`
-          : `<p class="text-xs text-slate-400 mt-1">📞 ${store.phone}</p>`;
+        const digits = (store.phone || "").replace(/[^0-9+]/g, '');
+        const phoneHtml = digits.length >= 7
+          ? `<a href="tel:${digits}" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 mt-2 px-2.5 py-1 rounded-lg bg-emerald-50/80 text-emerald-800 text-xs font-semibold active:bg-emerald-100">📞 ${store.phone}</a>`
+          : `<span class="inline-block mt-2 text-[11px] text-neutral-400">📞 暫無電話</span>`;
 
         const card = document.createElement('div');
-        card.className = "p-3 bg-white border border-slate-200 active:border-emerald-600 rounded-xl shadow-sm cursor-pointer";
+        card.className = "ios-card p-3.5 active:scale-[0.99] transition-transform cursor-pointer";
         card.onclick = () => openDrawer(store);
         card.innerHTML = `
           <div class="flex justify-between items-start gap-2">
-            <h3 class="font-bold text-slate-800 text-sm">${store.name}</h3>
-            <span class="text-xs font-bold text-emerald-700 shrink-0">${store.distance.toFixed(2)} km</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h3 class="font-bold text-neutral-900 text-[15px] truncate">${store.name}</h3>
+                ${badge}
+              </div>
+              ${addrHtml}
+            </div>
+            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg shrink-0">${store.distance.toFixed(2)} km</span>
           </div>
-          <div class="flex items-center gap-1.5 mt-1 flex-wrap">${badge}${ratingHtml}${openHtml}</div>
-          ${addrHtml}
-          ${phoneHtml}
+          <div class="flex justify-between items-center">
+            ${phoneHtml}
+            <span class="text-xs text-neutral-400 mt-2 font-medium">查看菜單 ›</span>
+          </div>
         `;
         listEl.appendChild(card);
 
@@ -944,23 +1011,23 @@
       if (tab === 'list') {
         listPanel.classList.remove('hidden');
         mapPanel.classList.add('hidden');
-        listBtn.className = "py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-semibold";
-        mapBtn.className = "py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold";
+        listBtn.className = "ios-seg-active py-1 rounded-[8px] text-xs font-semibold transition";
+        mapBtn.className = "py-1 rounded-[8px] text-xs font-medium text-neutral-500 transition";
       } else {
         listPanel.classList.add('hidden');
         mapPanel.classList.remove('hidden');
-        mapBtn.className = "py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-semibold";
-        listBtn.className = "py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold";
+        mapBtn.className = "ios-seg-active py-1 rounded-[8px] text-xs font-semibold transition";
+        listBtn.className = "py-1 rounded-[8px] text-xs font-medium text-neutral-500 transition";
         setTimeout(() => map.invalidateSize(), 150);
       }
     }
 
     function useCurrentLocation() {
       if (!navigator.geolocation) return alert("此瀏覽器不支援 GPS 定位");
-      document.getElementById('statusText').innerText = "正在取得 GPS 座標...";
+      document.getElementById('statusText').innerText = "正在定位目前位置...";
       navigator.geolocation.getCurrentPosition(
-        pos => fetchNearbyDrinks(pos.coords.latitude, pos.coords.longitude, "目前 GPS 位置"),
-        err => alert("無法取得 GPS 定位（請確認 Safari 已允許位置權限），可改用輸入地址搜尋。"),
+        pos => fetchNearbyDrinks(pos.coords.latitude, pos.coords.longitude, "目前位置"),
+        err => alert("無法取得 GPS 定位（請確認 Safari 已允許位置權限）"),
         { enableHighAccuracy: true, timeout: 8000 }
       );
     }
@@ -968,7 +1035,7 @@
     async function searchByAddress() {
       const q = document.getElementById('addressInput').value.trim();
       if (!q) return;
-      document.getElementById('statusText').innerText = "正在轉換地址座標...";
+      document.getElementById('statusText').innerText = "正在搜尋地址...";
       const cfg = getEngineConfig();
       try {
         if (cfg.engine === "GOOGLE" && cfg.googleKey) {
@@ -979,7 +1046,7 @@
             return fetchNearbyDrinks(loc.lat, loc.lng, q);
           }
         }
-        if (cfg.engine === "TOMTOM" && cfg.tomtomKey) {
+        if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
           const res = await fetch(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(q)}.json?key=${encodeURIComponent(cfg.tomtomKey)}&countrySet=TW&limit=1`);
           const data = await res.json();
           if (data.results?.length) {
@@ -1003,11 +1070,11 @@
 
     function openDrawer(store) {
       selectedStore = store;
-      cart = [];
+      // 保留跨店購物車，不在此處強制歸零
       updateCartUI();
+
       document.getElementById('drawerStoreName').innerText = store.name;
-      document.getElementById('drawerAddress').innerText = store.address || "正在反查詳細街道地址...";
-      document.getElementById('drawerPhone').innerText = store.phone;
+      document.getElementById('drawerAddress').innerText = store.address || "正在反查詳細門牌...";
       document.getElementById('drawerSourceBadge').innerText = store.menu.label;
 
       if (!store.address) reverseGeocodeStore(store.id);
@@ -1016,14 +1083,18 @@
       document.getElementById('drawerGmapBtn').href = gmapUrl;
 
       const callBtn = document.getElementById('drawerCallBtn');
+      const phoneLabel = document.getElementById('drawerPhone');
       const digits = (store.phone || "").replace(/[^0-9+]/g, '');
       if (digits.length >= 7) {
+        phoneLabel.innerText = store.phone;
         callBtn.href = `tel:${digits}`;
         callBtn.classList.remove('opacity-40', 'pointer-events-none');
       } else {
+        phoneLabel.innerText = "暫無電話";
         callBtn.href = "#";
         callBtn.classList.add('opacity-40', 'pointer-events-none');
       }
+
       document.getElementById('menuSearchInput').value = "";
       renderMenuItems();
       document.getElementById('menuDrawer').classList.remove('translate-x-full');
@@ -1031,43 +1102,79 @@
 
     function closeDrawer() { document.getElementById('menuDrawer').classList.add('translate-x-full'); }
 
+    function scrollToCategory(idx) {
+      const el = document.getElementById(`menuCat_${idx}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     function renderMenuItems() {
       const box = document.getElementById('drawerMenuContent');
+      const jumpBar = document.getElementById('categoryJumpBar');
       const kw = document.getElementById('menuSearchInput').value.trim().toLowerCase();
       box.innerHTML = '';
+      jumpBar.innerHTML = '';
+
       const cats = selectedStore?.menu?.categories || [];
       if (cats.length === 0) {
-        box.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">尚無菜單資料，可點擊上方「✏️ 補齊資料」手動建立，或點「🗺️ Google核對」查看店家資訊！</div>`;
+        const imgSearchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(selectedStore.name + " 菜單 價目表")}`;
+        box.innerHTML = `
+          <div class="ios-card p-6 text-center space-y-3">
+            <div class="text-2xl">📋</div>
+            <div class="font-bold text-sm text-neutral-800">尚未收錄此店電子菜單</div>
+            <p class="text-xs text-neutral-500 leading-relaxed">你可以一鍵搜尋 Google 菜單照片，或點擊「✏️ 補齊」把常喝品項存進手機。</p>
+            <a href="${imgSearchUrl}" target="_blank" rel="noopener"
+               class="inline-block w-full py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-xs">
+              🖼️ 搜尋「${selectedStore.name}」菜單圖片
+            </a>
+          </div>
+        `;
         return;
       }
-      cats.forEach(c => {
+
+      cats.forEach((c, idx) => {
         const items = c.items.filter(i => i.name.toLowerCase().includes(kw));
         if (!items.length) return;
+
+        // 產生頂部分類快速跳轉膠囊
+        const pill = document.createElement('button');
+        pill.className = "px-2.5 py-1 bg-white border border-black/[0.08] rounded-full text-[11px] font-semibold text-neutral-700 whitespace-nowrap active:bg-emerald-600 active:text-white transition";
+        pill.innerText = c.category;
+        pill.onclick = () => scrollToCategory(idx);
+        jumpBar.appendChild(pill);
+
+        // Apple Grouped Inset List 風格區塊
         const sec = document.createElement('div');
-        sec.innerHTML = `<h4 class="font-bold text-xs text-emerald-800 border-b border-emerald-100 pb-1 mb-2">${c.category}</h4>`;
+        sec.id = `menuCat_${idx}`;
+        sec.className = "space-y-1.5";
+        sec.innerHTML = `<h4 class="font-bold text-xs text-neutral-500 px-1">${c.category}</h4>`;
+
+        const cardList = document.createElement('div');
+        cardList.className = "ios-card divide-y divide-neutral-100 overflow-hidden";
+
         items.forEach(item => {
           const safeName = item.name.replace(/'/g, "\\'");
           const row = document.createElement('div');
-          row.className = "flex justify-between items-center py-1.5 border-b border-slate-50";
+          row.className = "flex justify-between items-center px-3.5 py-2.5 bg-white";
           row.innerHTML = `
-            <div>
-              <div class="font-medium text-xs text-slate-800">${item.name}</div>
-              ${item.note ? `<div class="text-[10px] text-slate-400">${item.note}</div>` : ''}
+            <div class="pr-2">
+              <div class="font-semibold text-[13px] text-neutral-900">${item.name}</div>
+              ${item.note ? `<div class="text-[11px] text-neutral-400 mt-0.5">${item.note}</div>` : ''}
             </div>
-            <div class="flex gap-1.5">
-              ${item.m > 0 ? `<button onclick="openDrinkOptionModal('${safeName}','M',${item.m})" class="px-2 py-1 bg-slate-100 active:bg-emerald-600 active:text-white rounded text-xs font-semibold">M $${item.m}</button>` : ''}
-              ${item.l > 0 ? `<button onclick="openDrinkOptionModal('${safeName}','L',${item.l})" class="px-2 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 active:bg-emerald-600 active:text-white rounded text-xs font-semibold">L $${item.l}</button>` : ''}
+            <div class="flex gap-1.5 shrink-0">
+              ${item.m > 0 ? `<button onclick="openDrinkOptionModal('${safeName}','M',${item.m})" class="px-2.5 py-1.5 bg-neutral-100 active:bg-emerald-600 active:text-white rounded-xl text-xs font-bold text-neutral-800 transition">M $${item.m}</button>` : ''}
+              ${item.l > 0 ? `<button onclick="openDrinkOptionModal('${safeName}','L',${item.l})" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 active:bg-emerald-600 active:text-white rounded-xl text-xs font-bold transition">L $${item.l}</button>` : ''}
             </div>
           `;
-          sec.appendChild(row);
+          cardList.appendChild(row);
         });
+        sec.appendChild(cardList);
         box.appendChild(sec);
       });
     }
 
     function openEditStoreModal() {
       document.getElementById('editModalStoreName').innerText = selectedStore.name;
-      document.getElementById('editPhoneInput').value = selectedStore.phone.includes("未") ? "" : selectedStore.phone;
+      document.getElementById('editPhoneInput').value = selectedStore.phone || "";
       document.getElementById('editAddressInput').value = selectedStore.address || "";
       document.getElementById('editMenuTextarea').value = "";
       document.getElementById('editStoreModal').classList.remove('hidden');
@@ -1101,7 +1208,7 @@
           const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
           customMenus[selectedStore.name] = [{ category: "自訂收錄品項", items }];
           localStorage.setItem('custom_drink_menus', JSON.stringify(customMenus));
-          selectedStore.menu = { source: "B", label: "自訂/在地收錄菜單", categories: customMenus[selectedStore.name] };
+          selectedStore.menu = { source: "B", label: "在地收錄菜單", categories: customMenus[selectedStore.name] };
         }
       }
 
@@ -1111,10 +1218,20 @@
       renderStores();
     }
 
-    function openCartModal() { if (selectedStore) document.getElementById('menuDrawer').classList.remove('translate-x-full'); else alert("請先點選一家飲料店再點餐試算"); }
+    function openCartModal() {
+      if (cartStoreId) {
+        const st = allStores.find(s => String(s.id) === String(cartStoreId));
+        if (st) return openDrawer(st);
+      }
+      if (selectedStore) {
+        document.getElementById('menuDrawer').classList.remove('translate-x-full');
+      } else {
+        alert("請先點選一家飲料店再開始點餐");
+      }
+    }
 
     // 初始載入
-    updateEngineUI();
+    updateCartUI();
     fetchNearbyDrinks(currentLat, currentLng, currentLabel);
   </script>
 </body>
