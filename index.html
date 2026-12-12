@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>手搖飲雷達 v2.1｜台灣連鎖完整全菜單與附近飲料店查詢</title>
+  <title>手搖飲雷達 v2.2｜台灣連鎖完整全菜單與附近飲料店查詢</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- 載入外部完整全菜單資料庫 -->
-  <script src="./menus.js?v=2.1"></script>
+  <script src="./menus.js?v=2.2"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
     #map { height: 100%; width: 100%; z-index: 1; }
@@ -26,7 +26,7 @@
         <div class="flex items-center gap-1.5">
           <span class="text-xl">🧋</span>
           <h1 class="font-bold text-base text-emerald-800">手搖飲雷達</h1>
-          <span id="appVersionBadge" class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide">v2.1</span>
+          <span id="appVersionBadge" class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide">v2.2</span>
           <span id="dbCountBadge" class="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium hidden sm:inline">完整全菜單庫</span>
         </div>
         <div class="flex items-center gap-1.5">
@@ -165,12 +165,13 @@
 
       <div id="drawerMenuContent" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
 
+      <!-- 底部團購試算與複製 LINE 區塊 -->
       <div class="p-3 bg-slate-100 border-t border-slate-200 shrink-0">
         <div class="flex justify-between items-center text-xs mb-1.5">
           <span class="font-bold text-slate-700">🛒 本店團購試算（<span id="cartCount">0</span> 杯）</span>
           <span class="font-bold text-emerald-700 text-sm">總計 $<span id="cartTotal">0</span></span>
         </div>
-        <div id="cartItems" class="text-xs text-slate-600 max-h-20 overflow-y-auto mb-2 space-y-1"></div>
+        <div id="cartItems" class="text-xs text-slate-700 max-h-24 overflow-y-auto mb-2 space-y-1"></div>
         <div class="flex gap-2">
           <button onclick="clearCart()" class="px-3 py-1.5 bg-white border border-slate-300 text-slate-600 rounded text-xs">清空</button>
           <button onclick="copyOrderText()" class="flex-1 py-1.5 bg-emerald-600 text-white rounded text-xs font-semibold">📋 複製 LINE 訂購單</button>
@@ -178,6 +179,56 @@
       </div>
     </div>
   </main>
+
+  <!-- 甜度、冰塊與加料客製化彈窗 -->
+  <div id="drinkOptionModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-md w-full p-4 space-y-3.5 shadow-2xl">
+      <div class="flex justify-between items-start border-b border-slate-100 pb-2.5">
+        <div>
+          <span class="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold" id="optSizeBadge">大杯 L</span>
+          <h3 class="font-bold text-base text-slate-800 mt-1" id="optDrinkName">茉莉綠茶</h3>
+        </div>
+        <div class="text-right">
+          <span class="text-lg font-bold text-emerald-700">$<span id="optDrinkPrice">35</span></span>
+          <button onclick="closeOptionModal()" class="ml-2 text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+        </div>
+      </div>
+
+      <!-- 甜度選擇 -->
+      <div>
+        <div class="text-xs font-bold text-slate-700 mb-1.5">🍯 甜度選擇</div>
+        <div id="sugarOptions" class="grid grid-cols-4 gap-1.5 text-xs"></div>
+      </div>
+
+      <!-- 冰塊選擇 -->
+      <div>
+        <div class="text-xs font-bold text-slate-700 mb-1.5">🧊 冰塊溫度</div>
+        <div id="iceOptions" class="grid grid-cols-4 gap-1.5 text-xs"></div>
+      </div>
+
+      <!-- 備註或訂購人名字 -->
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-xs font-bold text-slate-700">📝 備註 / 訂購人（選填）</span>
+          <div class="flex gap-1 text-[10px]">
+            <button type="button" onclick="appendNote('加波霸')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+波霸</button>
+            <button type="button" onclick="appendNote('加珍珠')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+珍珠</button>
+            <button type="button" onclick="appendNote('加椰果')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+椰果</button>
+            <button type="button" onclick="appendNote('加粉粿')" class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-600">+粉粿</button>
+          </div>
+        </div>
+        <input id="optNoteInput" type="text" placeholder="例如：昭儒、或備註加料..."
+               class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeOptionModal()" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl text-xs font-medium">取消</button>
+        <button onclick="confirmAddToCart()" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-sm">
+          確認加入訂購單
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- 圖資引擎設定彈窗 -->
   <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
@@ -256,7 +307,7 @@
     // ==========================================
     // 0. 統一版本號與外部菜單庫讀取
     // ==========================================
-    const APP_VERSION = "v2.1";
+    const APP_VERSION = "v2.2";
     document.title = `手搖飲雷達 ${APP_VERSION}｜台灣連鎖完整全菜單與附近飲料店查詢`;
     document.getElementById("appVersionBadge").innerText = APP_VERSION;
 
@@ -659,7 +710,109 @@
     }
 
     // ==========================================
-    // 4. UI 渲染與互動功能
+    // 4. 甜度、冰塊客製化規格選擇與團購試算
+    // ==========================================
+    const SUGAR_LEVELS = ["正常糖", "少糖", "半糖", "微糖", "二分糖", "一分糖", "無糖"];
+    const ICE_LEVELS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "常溫", "熱飲"];
+    let pendingDrink = null;
+
+    function openDrinkOptionModal(name, size, price) {
+      pendingDrink = { name, size, price, sugar: "微糖", ice: "微冰" };
+      document.getElementById("optSizeBadge").innerText = size === "M" ? "中杯 M" : "大杯 L";
+      document.getElementById("optDrinkName").innerText = name;
+      document.getElementById("optDrinkPrice").innerText = price;
+      document.getElementById("optNoteInput").value = "";
+      renderOptionPills();
+      document.getElementById("drinkOptionModal").classList.remove("hidden");
+    }
+
+    function closeOptionModal() {
+      document.getElementById("drinkOptionModal").classList.add("hidden");
+      pendingDrink = null;
+    }
+
+    function renderOptionPills() {
+      const sugarBox = document.getElementById("sugarOptions");
+      sugarBox.innerHTML = SUGAR_LEVELS.map(s => {
+        const active = pendingDrink.sugar === s;
+        return `<button type="button" onclick="selectSugar('${s}')" class="py-1.5 px-1 rounded-lg font-medium border ${active ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'bg-slate-50 text-slate-700 border-slate-200'}">${s}</button>`;
+      }).join("");
+
+      const iceBox = document.getElementById("iceOptions");
+      iceBox.innerHTML = ICE_LEVELS.map(i => {
+        const active = pendingDrink.ice === i;
+        return `<button type="button" onclick="selectIce('${i}')" class="py-1.5 px-1 rounded-lg font-medium border ${active ? 'bg-blue-600 text-white border-blue-600 font-bold' : 'bg-slate-50 text-slate-700 border-slate-200'}">${i}</button>`;
+      }).join("");
+    }
+
+    function selectSugar(s) { pendingDrink.sugar = s; renderOptionPills(); }
+    function selectIce(i) { pendingDrink.ice = i; renderOptionPills(); }
+
+    function appendNote(text) {
+      const input = document.getElementById("optNoteInput");
+      const cur = input.value.trim();
+      input.value = cur ? `${cur}、${text}` : text;
+    }
+
+    function confirmAddToCart() {
+      if (!pendingDrink) return;
+      const note = document.getElementById("optNoteInput").value.trim();
+      cart.push({
+        name: pendingDrink.name,
+        size: pendingDrink.size,
+        price: pendingDrink.price,
+        sugar: pendingDrink.sugar,
+        ice: pendingDrink.ice,
+        note
+      });
+      closeOptionModal();
+      updateCartUI();
+    }
+
+    function removeCartItem(index) {
+      cart.splice(index, 1);
+      updateCartUI();
+    }
+
+    function clearCart() { cart = []; updateCartUI(); }
+
+    function updateCartUI() {
+      document.getElementById('cartCount').innerText = cart.length;
+      document.getElementById('topCartCount').innerText = cart.length;
+      document.getElementById('cartTotal').innerText = cart.reduce((s, i) => s + i.price, 0);
+      document.getElementById('cartItems').innerHTML = cart.map((i, idx) => {
+        const noteStr = i.note ? ` (${i.note})` : "";
+        return `
+          <div class="flex justify-between items-center bg-white px-2 py-1 rounded border border-slate-200">
+            <span class="truncate pr-2">${idx+1}. <b>${i.name}</b>(${i.size})｜${i.sugar}・${i.ice}${noteStr}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="font-semibold text-emerald-700">$${i.price}</span>
+              <button onclick="removeCartItem(${idx})" class="text-slate-400 hover:text-red-500 font-bold px-1">&times;</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyOrderText() {
+      if (!cart.length) return alert("請先點選飲料價格並選擇甜度冰塊加入試算");
+      const lines = [
+        `【${selectedStore.name} 訂購單】`,
+        `地址：${selectedStore.address || "未提供"}`,
+        `電話：${selectedStore.phone}`,
+        "---"
+      ];
+      cart.forEach((i, idx) => {
+        const noteStr = i.note ? ` (${i.note})` : "";
+        lines.push(`${idx+1}. ${i.name} (${i.size})｜${i.sugar}・${i.ice}${noteStr}｜$${i.price}`);
+      });
+      lines.push("---", `共 ${cart.length} 杯，總計 $${cart.reduce((s, i) => s + i.price, 0)}`);
+      navigator.clipboard.writeText(lines.join("\n"));
+      alert("已複製含甜度冰塊的訂購清單，可直接貼上 LINE！");
+    }
+
+    // ==========================================
+    // 5. 列表渲染與其他互動功能
     // ==========================================
     function renderStores() {
       const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
@@ -835,6 +988,7 @@
         const sec = document.createElement('div');
         sec.innerHTML = `<h4 class="font-bold text-xs text-emerald-800 border-b border-emerald-100 pb-1 mb-2">${c.category}</h4>`;
         items.forEach(item => {
+          const safeName = item.name.replace(/'/g, "\\'");
           const row = document.createElement('div');
           row.className = "flex justify-between items-center py-1.5 border-b border-slate-50";
           row.innerHTML = `
@@ -843,32 +997,14 @@
               ${item.note ? `<div class="text-[10px] text-slate-400">${item.note}</div>` : ''}
             </div>
             <div class="flex gap-1.5">
-              ${item.m > 0 ? `<button onclick="addToCart('${item.name}','M',${item.m})" class="px-2 py-1 bg-slate-100 active:bg-emerald-600 active:text-white rounded text-xs font-semibold">M $${item.m}</button>` : ''}
-              ${item.l > 0 ? `<button onclick="addToCart('${item.name}','L',${item.l})" class="px-2 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 active:bg-emerald-600 active:text-white rounded text-xs font-semibold">L $${item.l}</button>` : ''}
+              ${item.m > 0 ? `<button onclick="openDrinkOptionModal('${safeName}','M',${item.m})" class="px-2 py-1 bg-slate-100 active:bg-emerald-600 active:text-white rounded text-xs font-semibold">M $${item.m}</button>` : ''}
+              ${item.l > 0 ? `<button onclick="openDrinkOptionModal('${safeName}','L',${item.l})" class="px-2 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 active:bg-emerald-600 active:text-white rounded text-xs font-semibold">L $${item.l}</button>` : ''}
             </div>
           `;
           sec.appendChild(row);
         });
         box.appendChild(sec);
       });
-    }
-
-    function addToCart(name, size, price) { cart.push({ name, size, price }); updateCartUI(); }
-    function clearCart() { cart = []; updateCartUI(); }
-    function updateCartUI() {
-      document.getElementById('cartCount').innerText = cart.length;
-      document.getElementById('topCartCount').innerText = cart.length;
-      document.getElementById('cartTotal').innerText = cart.reduce((s, i) => s + i.price, 0);
-      document.getElementById('cartItems').innerHTML = cart.map((i, idx) => `<div class="flex justify-between"><span>${idx+1}. ${i.name} (${i.size})</span><span>$${i.price}</span></div>`).join('');
-    }
-
-    function copyOrderText() {
-      if (!cart.length) return alert("請先點選飲料價格加入試算");
-      const lines = [`【${selectedStore.name} 訂購單】`, `地址：${selectedStore.address || "未提供"}`, `電話：${selectedStore.phone}`, "---"];
-      cart.forEach((i, idx) => lines.push(`${idx+1}. ${i.name} (${i.size}) $${i.price}`));
-      lines.push("---", `共 ${cart.length} 杯，總計 $${cart.reduce((s, i) => s + i.price, 0)}`);
-      navigator.clipboard.writeText(lines.join("\n"));
-      alert("已複製訂購清單！");
     }
 
     function openEditStoreModal() {
