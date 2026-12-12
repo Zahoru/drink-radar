@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>手搖飲雷達 v1.7｜附近飲料店與菜單查詢</title>
+  <title>手搖飲雷達 v1.8｜附近飲料店與菜單查詢</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -24,7 +24,7 @@
         <div class="flex items-center gap-1.5">
           <span class="text-xl">🧋</span>
           <h1 class="font-bold text-base text-emerald-800">手搖飲雷達</h1>
-          <span id="appVersionBadge" class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide">v1.7</span>
+          <span id="appVersionBadge" class="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide">v1.8</span>
         </div>
         <div class="flex items-center gap-1.5">
           <button id="apiConfigBtn" onclick="openApiConfigModal()" class="px-2 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold">
@@ -67,20 +67,26 @@
         <button onclick="quickSearch(22.6696, 120.3023, '高雄巨蛋')" class="px-2 py-0.5 bg-white border border-slate-200 rounded-full text-[11px] text-slate-600 whitespace-nowrap">📍 高雄巨蛋</button>
       </div>
 
-      <!-- 第五列：篩選與資料源狀態 -->
-      <div class="flex items-center justify-between pt-0.5">
-        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
-          <input id="onlyMenuCheckbox" type="checkbox" onchange="renderStores()" class="rounded text-emerald-600" />
-          <span>只顯示有菜單</span>
+      <!-- 第五列：動態品牌下拉選單 + 篩選條件 -->
+      <div class="flex items-center gap-2 pt-0.5">
+        <select id="brandFilterSelect" onchange="renderStores()"
+                class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-emerald-300 text-emerald-900 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="ALL">全部店家 (0)</option>
+        </select>
+
+        <label class="flex items-center gap-1 text-xs text-slate-600 cursor-pointer shrink-0">
+          <input id="onlyMenuCheckbox" type="checkbox" onchange="updateBrandDropdown(); renderStores();" class="rounded text-emerald-600" />
+          <span>僅有菜單</span>
         </label>
-        <div class="flex items-center gap-1.5">
-          <span id="engineBadge" class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">OSM 免費圖資</span>
-          <span id="regionBadge" class="text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">中南區定價</span>
-        </div>
       </div>
 
-      <!-- 手機版分頁切換按鈕 -->
-      <div class="grid grid-cols-2 gap-1.5 md:hidden pt-1">
+      <!-- 第六列：狀態標籤與手機版分頁切換 -->
+      <div class="flex items-center justify-between text-[10px]">
+        <span id="engineBadge" class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium">OSM 免費圖資</span>
+        <span id="regionBadge" class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">中南區定價</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 md:hidden pt-0.5">
         <button id="tabListBtn" onclick="switchMobileTab('list')" class="py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-semibold">
           ☰ 店家列表 (<span id="mobileListCount">0</span>)
         </button>
@@ -175,7 +181,7 @@
     </div>
   </main>
 
-  <!-- 圖資引擎設定彈窗（支援 OSM / TomTom 免信用卡 / Google） -->
+  <!-- 圖資引擎設定彈窗 -->
   <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3">
       <div class="flex justify-between items-center">
@@ -185,7 +191,7 @@
 
       <div class="space-y-2 text-xs">
         <label class="flex items-start gap-2 p-2.5 border rounded-xl cursor-pointer hover:bg-slate-50">
-          <input type="radio" name="engineChoice" value="OSM" class="mt-0.5" onchange="toggleKeyInputs()" />
+          <input type="radio" name="engineChoice" value="OSM" class="mt-0.5" />
           <div>
             <div class="font-bold text-slate-800">1. OpenStreetMap（完全免註冊・預設）</div>
             <div class="text-slate-500">免申請 Key，但台灣部分店家缺乏電話號碼。</div>
@@ -193,7 +199,7 @@
         </label>
 
         <label class="flex items-start gap-2 p-2.5 border border-amber-200 bg-amber-50/40 rounded-xl cursor-pointer">
-          <input type="radio" name="engineChoice" value="TOMTOM" class="mt-0.5" onchange="toggleKeyInputs()" />
+          <input type="radio" name="engineChoice" value="TOMTOM" class="mt-0.5" />
           <div class="flex-1">
             <div class="font-bold text-amber-900">2. TomTom Search API（推薦・免信用卡）</div>
             <div class="text-slate-600">每天 2,500 次免費，免綁信用卡，台灣連鎖飲料店電話與門牌完整度高。</div>
@@ -203,7 +209,7 @@
         </label>
 
         <label class="flex items-start gap-2 p-2.5 border border-blue-200 bg-blue-50/40 rounded-xl cursor-pointer">
-          <input type="radio" name="engineChoice" value="GOOGLE" class="mt-0.5" onchange="toggleKeyInputs()" />
+          <input type="radio" name="engineChoice" value="GOOGLE" class="mt-0.5" />
           <div class="flex-1">
             <div class="font-bold text-blue-900">3. Google Places API (New)（最完整）</div>
             <div class="text-slate-600">每月 1,000 次免費（需綁帳單），幾乎 100% 含電話與營業狀態。</div>
@@ -220,7 +226,7 @@
     </div>
   </div>
 
-  <!-- 補齊店家資料（電話 / 地址 / 菜單）彈窗 -->
+  <!-- 補齊店家資料彈窗 -->
   <div id="editStoreModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3">
       <h3 class="font-bold text-base text-slate-800">✏️ 補齊「<span id="editModalStoreName"></span>」資訊</h3>
@@ -252,7 +258,7 @@
     // ==========================================
     // 0. 統一版本號與多圖資引擎管理
     // ==========================================
-    const APP_VERSION = "v1.7";
+    const APP_VERSION = "v1.8";
     document.title = `手搖飲雷達 ${APP_VERSION}｜附近飲料店與菜單查詢`;
     document.getElementById("appVersionBadge").innerText = APP_VERSION;
 
@@ -271,15 +277,15 @@
 
       if (cfg.engine === "TOMTOM" && cfg.tomtomKey) {
         badge.innerText = "TomTom 免費圖資";
-        badge.className = "text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold";
+        badge.className = "bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold";
         btn.innerText = "✅ TomTom圖資";
       } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
         badge.innerText = "Google 精準資料";
-        badge.className = "text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold";
+        badge.className = "bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold";
         btn.innerText = "✅ Google圖資";
       } else {
         badge.innerText = "OSM 免費圖資";
-        badge.className = "text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium";
+        badge.className = "bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium";
         btn.innerText = "⚙️ 圖資設定";
       }
     }
@@ -292,8 +298,6 @@
       radios.forEach(r => { r.checked = (r.value === cfg.engine); });
       document.getElementById("apiConfigModal").classList.remove("hidden");
     }
-
-    function toggleKeyInputs() {}
 
     function saveApiConfig() {
       const selected = Array.from(document.getElementsByName("engineChoice")).find(r => r.checked)?.value || "OSM";
@@ -578,18 +582,59 @@
       return parts.length > 0 ? parts.join("") : "";
     }
 
+    // 正規化店名以進行品牌歸類（例如 "50嵐 逢甲店" -> "50嵐"）
+    function extractBrandGroup(storeName) {
+      for (const brand of Object.keys(CHAIN_MENUS)) {
+        if (storeName.includes(brand) || (brand === "CoCo" && storeName.toLowerCase().includes("coco"))) {
+          return brand;
+        }
+      }
+      // 去除常見的分店後綴（如 #中科店、(西屯店)、-逢甲門市）以便歸類同名店家
+      const cleaned = storeName.split(/[#(（\-－\s]/)[0].trim();
+      return cleaned || storeName;
+    }
+
+    // 動態更新品牌篩選下拉選單
+    function updateBrandDropdown() {
+      const select = document.getElementById("brandFilterSelect");
+      const prevVal = select.value;
+      const onlyMenu = document.getElementById("onlyMenuCheckbox").checked;
+      const baseList = onlyMenu ? allStores.filter(s => s.menu.source !== "NONE") : allStores;
+
+      const countMap = {};
+      baseList.forEach(s => {
+        const group = s.brandGroup;
+        countMap[group] = (countMap[group] || 0) + 1;
+      });
+
+      // 依分店數量多到少排序，數量相同則依名稱排序
+      const sortedGroups = Object.entries(countMap).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-Hant"));
+
+      select.innerHTML = `<option value="ALL">全部店家 (${baseList.length} 間)</option>`;
+      sortedGroups.forEach(([groupName, cnt]) => {
+        const opt = document.createElement("option");
+        opt.value = groupName;
+        opt.textContent = `${groupName} (${cnt} 間)`;
+        select.appendChild(opt);
+      });
+
+      // 若重新搜尋後原本選的品牌還存在則保留，否則重設為 ALL
+      if (Array.from(select.options).some(o => o.value === prevVal)) {
+        select.value = prevVal;
+      } else {
+        select.value = "ALL";
+      }
+    }
+
     // ==========================================
-    // 3A. TomTom Search API（免信用卡推薦圖資）
+    // 3. 三引擎圖資查詢（TomTom / Google / OSM）
     // ==========================================
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
-      // 搜尋茶飲與手搖飲關鍵字
       const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent("茶飲 飲料")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=40&countrySet=TW&language=zh-TW`;
       const resp = await fetch(url);
       const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.detailedError?.message || data.errorText || `TomTom API 錯誤 (${resp.status})`);
-      }
+      if (!resp.ok) throw new Error(data.detailedError?.message || data.errorText || `TomTom API 錯誤 (${resp.status})`);
       return (data.results || []).map(r => ({
         id: r.id,
         name: r.poi?.name || "未命名飲料店",
@@ -602,9 +647,6 @@
       }));
     }
 
-    // ==========================================
-    // 3B. Google Places API (New)
-    // ==========================================
     async function queryGooglePlaces(lat, lng, radiusKm, apiKey) {
       const url = "https://places.googleapis.com/v1/places:searchText";
       const resp = await fetch(url, {
@@ -642,9 +684,6 @@
       }));
     }
 
-    // ==========================================
-    // 3C. OpenStreetMap 免費圖資
-    // ==========================================
     async function queryOsmStores(lat, lng, radiusKm) {
       const bb = getBoundingBox(lat, lng, radiusKm);
       const bboxStr = `${bb.south},${bb.west},${bb.north},${bb.east}`;
@@ -737,6 +776,7 @@
       const cacheKey = `${cfg.engine}_${lat.toFixed(4)}_${lng.toFixed(4)}_${radiusMeters}`;
       if (!forceRefresh && memoryCache[cacheKey]) {
         allStores = memoryCache[cacheKey];
+        updateBrandDropdown();
         renderStores();
         return;
       }
@@ -766,10 +806,10 @@
           const dist = haversineKm(lat, lng, item.lat, item.lng);
           if (dist > radiusKm) return null;
 
-          // 優先套用使用者手動補齊過的電話與地址
           const savedMeta = customMeta[item.name] || {};
           const finalPhone = savedMeta.phone || item.phone || "未登錄電話";
           const finalAddr = savedMeta.address || item.address || "";
+          const brandGroup = extractBrandGroup(item.name);
 
           let menuInfo = { source: "NONE", label: "尚未收錄菜單", categories: [] };
           if (customMenus[item.name]) {
@@ -790,6 +830,7 @@
           return {
             id: item.id,
             name: item.name,
+            brandGroup,
             phone: finalPhone,
             address: finalAddr,
             lat: item.lat,
@@ -810,6 +851,7 @@
 
         allStores = unique;
         memoryCache[cacheKey] = unique;
+        updateBrandDropdown();
         renderStores();
       } catch (err) {
         document.getElementById('errorBox').classList.remove('hidden');
@@ -824,7 +866,12 @@
     // ==========================================
     function renderStores() {
       const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
-      const filtered = onlyMenu ? allStores.filter(s => s.menu.source !== "NONE") : allStores;
+      const selectedBrand = document.getElementById('brandFilterSelect').value;
+
+      let filtered = onlyMenu ? allStores.filter(s => s.menu.source !== "NONE") : allStores;
+      if (selectedBrand !== "ALL") {
+        filtered = filtered.filter(s => s.brandGroup === selectedBrand);
+      }
 
       document.getElementById('countBadge').innerText = `${filtered.length} 家`;
       document.getElementById('mobileListCount').innerText = filtered.length;
@@ -834,7 +881,7 @@
       storeMarkers.clearLayers();
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">此範圍內暫無符合條件的飲料店，試著取消勾選「只顯示有菜單」或調大搜尋半徑。</div>`;
+        listEl.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">找不到符合條件的飲料店，請切換下拉選單為「全部店家」或取消勾選「僅有菜單」。</div>`;
         return;
       }
 
@@ -1027,7 +1074,6 @@
       alert("已複製訂購清單！");
     }
 
-    // 補齊店家電話、地址與菜單
     function openEditStoreModal() {
       document.getElementById('editModalStoreName').innerText = selectedStore.name;
       document.getElementById('editPhoneInput').value = selectedStore.phone.includes("未") ? "" : selectedStore.phone;
@@ -1070,6 +1116,7 @@
 
       document.getElementById('editStoreModal').classList.add('hidden');
       openDrawer(selectedStore);
+      updateBrandDropdown();
       renderStores();
     }
 
