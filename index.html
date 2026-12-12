@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v3.9</title>
+  <title>手搖飲雷達 v4.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- 載入外部 70+ 品牌完整菜單與別名資料庫 -->
   <script src="./menus.js?v=3.9"></script>
   <style>
     :root {
@@ -80,15 +79,14 @@
 <body class="select-none">
   <div id="appShell">
 
-    <!-- Apple 質感毛玻璃頂部導覽列 -->
+    <!-- 頂部毛玻璃導覽列 -->
     <header class="ios-glass border-b border-black/[0.08] px-3.5 pt-2.5 pb-2 z-20 shrink-0">
       <div class="max-w-7xl mx-auto space-y-2">
-        <!-- 第一列：極簡品牌標題 + 設定 + 訂購單 -->
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.9</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.0</span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -104,7 +102,7 @@
           </div>
         </div>
 
-        <!-- 第二列：iOS 圓角搜尋列（含一鍵清除 ✕ 與 500m ~ 5 km 半徑選單） -->
+        <!-- 搜尋列（含一鍵清除 ✕ 與半徑選單） -->
         <div class="flex items-center gap-1.5">
           <div class="flex-1 flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 transition">
             <button onclick="useCurrentLocation()" title="使用目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
@@ -135,7 +133,7 @@
           </select>
         </div>
 
-        <!-- 第三列：橫向滑動快選膠囊 -->
+        <!-- 快選膠囊列 -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <select id="brandFilterSelect" onchange="renderStores()"
                   class="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200/80 rounded-full text-xs font-semibold focus:outline-none shrink-0">
@@ -156,7 +154,7 @@
           <button onclick="quickSearch(22.6696, 120.3023, '高雄巨蛋')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">高雄巨蛋</button>
         </div>
 
-        <!-- 第四列：iOS 原生風格 Segmented Control 分段切換器 -->
+        <!-- 手機版列表 / 地圖分段切換 -->
         <div class="ios-segmented grid grid-cols-2 md:hidden">
           <button id="tabListBtn" onclick="switchMobileTab('list')" class="ios-seg-active py-1 rounded-[8px] text-xs font-semibold transition">
             店家列表 (<span id="mobileListCount">0</span>)
@@ -170,11 +168,10 @@
 
     <!-- 主內容區 -->
     <main class="flex-1 min-h-0 flex overflow-hidden relative">
-      <!-- 左側列表區 -->
       <aside id="listPanel" class="w-full md:w-[400px] bg-[#F2F2F7] md:border-r md:border-black/[0.08] flex flex-col min-h-0 z-10">
         <div class="px-4 py-1.5 flex justify-between items-center gap-2 text-[11px] text-neutral-500 shrink-0">
-          <span id="statusText" class="truncate">台中市西屯區科園一路・半徑 3 km</span>
-          <span id="countBadge" class="font-semibold text-neutral-600 shrink-0">0 間門市</span>
+          <span id="statusText" class="truncate">台中市西屯區科園一路・3 km</span>
+          <span id="sourceDiagText" class="text-[10px] font-medium text-emerald-700 shrink-0"></span>
         </div>
 
         <div id="loadingBox" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-neutral-400 text-xs">
@@ -193,7 +190,6 @@
         <div id="storeList" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pb-8 space-y-2.5"></div>
       </aside>
 
-      <!-- 右側地圖區 -->
       <section id="mapPanel" class="hidden md:block flex-1 min-h-0 relative">
         <div id="map"></div>
         <button onclick="fitMapToSearchScope()" title="重新對齊搜尋範圍圓圈"
@@ -204,7 +200,7 @@
     </main>
   </div>
 
-  <!-- Apple 質感全高菜單抽屜 -->
+  <!-- 菜單抽屜 -->
   <div id="menuDrawer" class="hidden fixed inset-0 md:inset-y-0 md:left-auto md:w-full md:max-w-[440px] bg-[#F2F2F7] shadow-2xl transform translate-x-full transition-transform duration-300 ease-out z-30 flex flex-col">
     <div class="ios-glass border-b border-black/[0.08] px-4 pt-3.5 pb-3 shrink-0">
       <div class="flex justify-between items-start gap-2">
@@ -269,7 +265,7 @@
     </div>
   </div>
 
-  <!-- iOS Bottom Sheet 風格：甜度、冰塊與加料客製化彈窗 -->
+  <!-- 甜度冰塊彈窗 -->
   <div id="drinkOptionModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <div class="w-10 h-1 bg-neutral-200 rounded-full mx-auto sm:hidden -mt-2 mb-1"></div>
@@ -316,7 +312,7 @@
     </div>
   </div>
 
-  <!-- 進階設定彈窗 -->
+  <!-- 系統與圖資設定彈窗 -->
   <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
       <div class="flex justify-between items-center">
@@ -333,9 +329,9 @@
         <label class="flex items-start gap-2.5 p-3 border border-emerald-200 bg-emerald-50/40 rounded-2xl cursor-pointer">
           <input type="radio" name="engineChoice" value="HYBRID" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
-            <div class="font-bold text-neutral-900">TomTom 為主 ＋ OSM 為輔（預設推薦）</div>
-            <div class="text-neutral-500 mt-0.5">雙引擎交叉比對，額度滿時自動切換免費 OSM 圖資。</div>
-            <input id="tomtomKeyInput" type="password" placeholder="已內建共用金鑰"
+            <div class="font-bold text-neutral-900">雙引擎（TomTom ＋ OSM 並行）</div>
+            <div class="text-neutral-500 mt-0.5">每次僅發 1 筆低負載 TomTom 查詢，並同步合併 OSM 完整門市。</div>
+            <input id="tomtomKeyInput" type="password" placeholder="可貼入個人 TomTom API Key（留空用內建）"
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
         </label>
@@ -343,8 +339,8 @@
         <label class="flex items-start gap-2.5 p-3 border border-neutral-200 rounded-2xl cursor-pointer">
           <input type="radio" name="engineChoice" value="OSM" class="mt-0.5 accent-emerald-600" />
           <div>
-            <div class="font-bold text-neutral-900">僅使用 OpenStreetMap</div>
-            <div class="text-neutral-500 mt-0.5">免金鑰備援模式。</div>
+            <div class="font-bold text-neutral-900">僅使用 OpenStreetMap（免金鑰）</div>
+            <div class="text-neutral-500 mt-0.5">完全不受 API 每日額度限制。</div>
           </div>
         </label>
 
@@ -352,7 +348,7 @@
           <input type="radio" name="engineChoice" value="GOOGLE" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
             <div class="font-bold text-neutral-900">Google Places API (New)</div>
-            <div class="text-neutral-500 mt-0.5">需貼入個人 Google API Key。</div>
+            <div class="text-neutral-500 mt-0.5">需貼入個人 Google API Key（最精準）。</div>
             <input id="googleKeyInput" type="password" placeholder="貼上 AIzaSy 開頭的 Google API Key..."
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
@@ -397,7 +393,7 @@
 
   <script>
     // ==========================================
-    // 0. iOS Safari 視窗鎖定防跑版修正
+    // 0. iOS Safari 視窗鎖定防跑版
     // ==========================================
     if ('scrollRestoration' in history) {
       history.scrollRestoration = 'manual';
@@ -416,13 +412,10 @@
       });
     }
 
-    localStorage.removeItem("tomtom_usage_stats");
-
     // ==========================================
-    // 1. 系統設定與外部菜單庫讀取
+    // 1. 系統設定與外部菜單庫
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
-    let tomtomQuotaExhausted = false;
     const BRAND_CATALOG = window.FULL_BRAND_CATALOG || {};
 
     function getEngineConfig() {
@@ -438,7 +431,7 @@
 
     function openApiConfigModal() {
       const cfg = getEngineConfig();
-      document.getElementById("tomtomKeyInput").value = cfg.tomtomKey;
+      document.getElementById("tomtomKeyInput").value = (localStorage.getItem("tomtom_api_key") || "");
       document.getElementById("googleKeyInput").value = cfg.googleKey;
       document.getElementsByName("engineChoice").forEach(r => { r.checked = (r.value === cfg.engine); });
       document.getElementById("apiConfigModal").classList.remove("hidden");
@@ -446,13 +439,13 @@
 
     function saveApiConfig() {
       const selected = Array.from(document.getElementsByName("engineChoice")).find(r => r.checked)?.value || "HYBRID";
-      const tomtomKey = document.getElementById("tomtomKeyInput").value.trim() || DEFAULT_TOMTOM_KEY;
+      const tomtomKey = document.getElementById("tomtomKeyInput").value.trim();
       const googleKey = document.getElementById("googleKeyInput").value.trim();
       if (selected === "GOOGLE" && !googleKey) return alert("請貼入 Google API Key");
       localStorage.setItem("drink_radar_engine", selected);
-      localStorage.setItem("tomtom_api_key", tomtomKey);
+      if (tomtomKey) localStorage.setItem("tomtom_api_key", tomtomKey);
+      else localStorage.removeItem("tomtom_api_key");
       localStorage.setItem("google_places_api_key", googleKey);
-      tomtomQuotaExhausted = false;
       document.getElementById("apiConfigModal").classList.add("hidden");
       Object.keys(memoryCache).forEach(k => delete memoryCache[k]);
       fetchNearbyDrinks(currentLat, currentLng, currentLabel, true);
@@ -582,7 +575,7 @@
     }
 
     // ==========================================
-    // 3. 高召回飲料店引擎（5 組精簡批次防限流 + 完整召回）
+    // 3. 穩健雙引擎查詢（單次低負載 TomTom + 高速 OSM 備援）
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -607,89 +600,44 @@
       );
     }
 
-    function isLikelyDrinkShop(name, strictBrands = null) {
+    function isLikelyDrinkShop(name) {
       if (!name) return false;
       if (NON_DRINK_BLACKLIST.some(ex => name.includes(ex))) return false;
-
-      if (Array.isArray(strictBrands) && strictBrands.length > 0) {
-        const lower = name.toLowerCase();
-        const hitStrict = strictBrands.some(b => lower.includes(b.toLowerCase()));
-        return hitStrict || isKnownChainBrand(name);
-      }
-
       if (isKnownChainBrand(name)) return true;
       const upper = name.toUpperCase();
       return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
     }
 
-    async function fetchTomTomSingleQuery(q, lat, lng, radiusM, apiKey) {
-      if (tomtomQuotaExhausted) return [];
-      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW`;
-      const resp = await fetch(url);
-      if (resp.status === 429) {
-        await new Promise(r => setTimeout(r, 800));
-        const retryResp = await fetch(url);
-        if (retryResp.status === 429 || retryResp.status === 403) {
-          tomtomQuotaExhausted = true;
-          return [];
-        }
-        if (!retryResp.ok) return [];
-        const retryData = await retryResp.json();
-        return retryData.results || [];
-      }
-      if (resp.status === 403) {
-        tomtomQuotaExhausted = true;
-        return [];
-      }
-      if (!resp.ok) return [];
-      const data = await resp.json();
-      return data.results || [];
-    }
-
-    async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
-      if (tomtomQuotaExhausted) return [];
+    // 每次只發 1 個高上限請求（limit=100），絕不洗流量觸發 429
+    async function queryTomTomSingleShot(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
-      // 精簡為 5 組高涵蓋查詢，分 3 批（每批 2 個，間隔 450ms），避免過度消耗請求額度
-      const queryTasks = [
-        { q: "飲料", strict: null },
-        { q: "手搖飲 茶飲", strict: null },
-        { q: "50嵐 得正 麻古 迷客夏 可不可", strict: ["50嵐", "五十嵐", "得正", "麻古", "迷客夏", "可不可"] },
-        { q: "一沐日 清心福全 龜記 牧夏", strict: ["一沐日", "清心", "龜記", "牧夏", "moocha"] },
-        { q: "八曜和茶 五桐號 茶湯會 大茗 UG", strict: ["八曜", "五桐號", "茶湯會", "大茗", "UG", "TEA TOP", "萬波", "珍煮丹", "烏弄"] }
-      ];
-
-      const allResults = [];
-      const batchSize = 2;
-      for (let i = 0; i < queryTasks.length; i += batchSize) {
-        if (tomtomQuotaExhausted) break;
-        const batch = queryTasks.slice(i, i + batchSize);
-        const batchResponses = await Promise.all(
-          batch.map(async (task) => {
-            const raw = await fetchTomTomSingleQuery(task.q, lat, lng, radiusM, apiKey);
-            return raw.filter(r => isLikelyDrinkShop(r.poi?.name || "", task.strict));
-          })
-        );
-        batchResponses.forEach(list => allResults.push(...list));
-        if (i + batchSize < queryTasks.length && !tomtomQuotaExhausted) {
-          await new Promise(r => setTimeout(r, 450));
-        }
+      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent("飲料")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW`;
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) return { items: [], status: resp.status };
+        const data = await resp.json();
+        const items = (data.results || [])
+          .filter(r => isLikelyDrinkShop(r.poi?.name || ""))
+          .map(r => ({
+            id: "TT_" + r.id,
+            sourceTag: "TomTom",
+            name: r.poi?.name || "未命名飲料店",
+            lat: r.position?.lat,
+            lng: r.position?.lon,
+            phone: (r.poi?.phone || "").trim(),
+            address: (r.address?.freeformAddress || "").trim()
+          }));
+        return { items, status: 200 };
+      } catch (e) {
+        return { items: [], status: 0 };
       }
-
-      return allResults.map(r => ({
-        id: "TT_" + r.id,
-        sourceTag: "TomTom",
-        name: r.poi?.name || "未命名飲料店",
-        lat: r.position?.lat,
-        lng: r.position?.lon,
-        phone: (r.poi?.phone || "").trim(),
-        address: (r.address?.freeformAddress || "").trim()
-      }));
     }
 
-    async function queryOsmStores(lat, lng, radiusKm) {
+    // 輕量極速 Overpass 查詢（僅查飲料/茶飲/咖啡節點，避免複雜 union 超時）
+    async function queryOsmStoresFast(lat, lng, radiusKm) {
       const bb = getBoundingBox(lat, lng, radiusKm);
       const bboxStr = `${bb.south},${bb.west},${bb.north},${bb.east}`;
-      const ql = `[out:json][timeout:15];(node["shop"="beverages"](${bboxStr});node["shop"="tea"](${bboxStr});node["shop"="coffee"](${bboxStr});node["amenity"="cafe"](${bboxStr});node["amenity"="fast_food"](${bboxStr});way["shop"="beverages"](${bboxStr}););out center;`;
+      const ql = `[out:json][timeout:12];(node["shop"~"^(beverages|tea|coffee)$"](${bboxStr});node["amenity"="cafe"](${bboxStr});way["shop"~"^(beverages|tea)$"](${bboxStr}););out center;`;
 
       const endpoints = [
         "https://overpass-api.de/api/interpreter",
@@ -700,7 +648,7 @@
 
       const requests = endpoints.map(async (endpoint) => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 11000);
+        const timer = setTimeout(() => controller.abort(), 10000);
         try {
           const resp = await fetch(endpoint, {
             method: "POST",
@@ -730,7 +678,7 @@
           phone: (el.tags?.phone || el.tags?.["contact:phone"] || el.tags?.["phone:mobile"] || "").trim(),
           address: buildAddressFromTags(el.tags || {})
         }))
-        .filter(item => isLikelyDrinkShop(item.name, null));
+        .filter(item => isLikelyDrinkShop(item.name));
     }
 
     async function queryGooglePlaces(lat, lng, radiusKm, apiKey) {
@@ -816,41 +764,6 @@
       return merged;
     }
 
-    async function enrichMissingStoreDetails(stores, apiKey) {
-      if (tomtomQuotaExhausted || !apiKey) return;
-      const targets = stores.filter(s => (!s.phone || !s.address) && s.distance <= 3.0).slice(0, 3);
-      if (!targets.length) return;
-
-      await Promise.all(
-        targets.map(async (st) => {
-          if (tomtomQuotaExhausted) return;
-          try {
-            const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(st.name)}.json?key=${encodeURIComponent(apiKey)}&lat=${st.lat}&lon=${st.lng}&radius=350&limit=3&countrySet=TW&language=zh-TW`;
-            const resp = await fetch(url);
-            if (resp.status === 429 || resp.status === 403) {
-              tomtomQuotaExhausted = true;
-              return;
-            }
-            if (!resp.ok) return;
-            const data = await resp.json();
-            const best = (data.results || []).find(r => {
-              const rName = r.poi?.name || "";
-              return rName && isSamePhysicalStore(st, {
-                name: rName,
-                lat: r.position?.lat,
-                lng: r.position?.lon,
-                address: r.address?.freeformAddress || ""
-              });
-            });
-            if (best) {
-              if (!st.phone && best.poi?.phone) st.phone = best.poi.phone.trim();
-              if (!st.address && best.address?.freeformAddress) st.address = best.address.freeformAddress.trim();
-            }
-          } catch (_) {}
-        })
-      );
-    }
-
     async function reverseGeocodeStore(storeId, silent = false) {
       const store = allStores.find(s => String(s.id) === String(storeId));
       if (!store) return;
@@ -888,7 +801,7 @@
       const cfg = getEngineConfig();
 
       document.getElementById('regionBadge').innerText = isNorth ? "北區定價" : "中南區定價";
-      document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km`;
+      document.getElementById('statusText').innerText = `${label}・${radiusKm} km`;
 
       if (centerMarker) map.removeLayer(centerMarker);
       if (radiusCircle) map.removeLayer(radiusCircle);
@@ -914,7 +827,8 @@
 
       const cacheKey = `${cfg.engine}_${lat.toFixed(4)}_${lng.toFixed(4)}_${radiusMeters}`;
       if (!forceRefresh && memoryCache[cacheKey]) {
-        allStores = memoryCache[cacheKey];
+        allStores = memoryCache[cacheKey].stores;
+        document.getElementById('sourceDiagText').innerText = memoryCache[cacheKey].diag;
         updateBrandDropdown();
         renderStores();
         return;
@@ -923,33 +837,38 @@
       document.getElementById('loadingBox').classList.remove('hidden');
       document.getElementById('errorBox').classList.add('hidden');
       document.getElementById('storeList').innerHTML = '';
+      document.getElementById('sourceDiagText').innerText = '搜尋中...';
 
       try {
         let rawList = [];
-        if (cfg.engine === "HYBRID" && cfg.tomtomKey && !tomtomQuotaExhausted) {
-          document.getElementById('loadingMsg').innerText = "正在搜尋附近連鎖與獨立飲料店...";
+        let diagLabel = '';
+
+        if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
+          document.getElementById('loadingMsg').innerText = "正在同步查詢 TomTom 與 OpenStreetMap...";
           const [ttRes, osmRes] = await Promise.allSettled([
-            queryTomTomPlaces(lat, lng, radiusKm, cfg.tomtomKey),
-            queryOsmStores(lat, lng, radiusKm)
+            queryTomTomSingleShot(lat, lng, radiusKm, cfg.tomtomKey),
+            queryOsmStoresFast(lat, lng, radiusKm)
           ]);
-          const ttList = ttRes.status === "fulfilled" ? ttRes.value : [];
+          const ttData = ttRes.status === "fulfilled" ? ttRes.value : { items: [], status: 0 };
           const osmList = osmRes.status === "fulfilled" ? osmRes.value : [];
-          if (ttList.length === 0 && osmList.length === 0) {
-            throw new Error("目前無法連線至圖資伺服器，請稍後重試。");
+
+          if (ttData.items.length === 0 && osmList.length === 0) {
+            throw new Error(ttData.status === 429 || ttData.status === 403
+              ? "TomTom 共用額度今日已滿，且 OSM 圖資伺服器暫時忙碌，請稍候再試。"
+              : "目前無法連線至圖資伺服器，請檢查網路後重試。");
           }
-          rawList = mergeTomTomAndOsm(ttList, osmList);
-          if (tomtomQuotaExhausted && osmList.length > 0) {
-            document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km（OSM備援）`;
-          }
+          rawList = mergeTomTomAndOsm(ttData.items, osmList);
+          diagLabel = ttData.status === 200
+            ? `TT ${ttData.items.length} + OSM ${osmList.length}`
+            : `OSM 備援 (${osmList.length})`;
         } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
-          document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店...";
+          document.getElementById('loadingMsg').innerText = "正在透過 Google Places 搜尋...";
           rawList = await queryGooglePlaces(lat, lng, radiusKm, cfg.googleKey);
+          diagLabel = `Google (${rawList.length})`;
         } else {
-          document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店...";
-          rawList = await queryOsmStores(lat, lng, radiusKm);
-          if (tomtomQuotaExhausted) {
-            document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km（OSM備援）`;
-          }
+          document.getElementById('loadingMsg').innerText = "正在透過 OpenStreetMap 搜尋...";
+          rawList = await queryOsmStoresFast(lat, lng, radiusKm);
+          diagLabel = `OSM (${rawList.length})`;
         }
 
         const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
@@ -988,29 +907,27 @@
 
         parsed.sort((a, b) => a.distance - b.distance);
 
-        if (cfg.engine === "HYBRID" && cfg.tomtomKey && !tomtomQuotaExhausted) {
-          await enrichMissingStoreDetails(parsed, cfg.tomtomKey);
-        }
-
         allStores = parsed;
-        memoryCache[cacheKey] = parsed;
+        document.getElementById('sourceDiagText').innerText = diagLabel;
+        memoryCache[cacheKey] = { stores: parsed, diag: diagLabel };
         updateBrandDropdown();
         renderStores();
 
-        const noAddrStores = parsed.filter(s => !s.address).slice(0, 4);
+        const noAddrStores = parsed.filter(s => !s.address).slice(0, 5);
         noAddrStores.forEach((st, idx) => {
           setTimeout(() => reverseGeocodeStore(st.id, true), (idx + 1) * 1100);
         });
       } catch (err) {
         document.getElementById('errorBox').classList.remove('hidden');
         document.getElementById('errorMsg').innerText = err.message || "連線逾時，請稍候再試。";
+        document.getElementById('sourceDiagText').innerText = '連線失敗';
       } finally {
         document.getElementById('loadingBox').classList.add('hidden');
       }
     }
 
     // ==========================================
-    // 4. 訂購清單（支援跨店保留與 +1 快速加杯）
+    // 4. 訂購清單
     // ==========================================
     const SUGAR_LEVELS = ["正常糖", "少糖", "半糖", "微糖", "二分糖", "一分糖", "無糖"];
     const ICE_LEVELS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "常溫", "熱飲"];
@@ -1139,7 +1056,7 @@
     }
 
     // ==========================================
-    // 5. Apple 質感卡片列表與地圖標記同步渲染
+    // 5. 列表與地圖渲染
     // ==========================================
     function renderStores() {
       const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
@@ -1150,7 +1067,6 @@
         filtered = filtered.filter(s => s.brandGroup === selectedBrand);
       }
 
-      document.getElementById('countBadge').innerText = `${filtered.length} 間門市`;
       document.getElementById('mobileListCount').innerText = filtered.length;
 
       const listEl = document.getElementById('storeList');
@@ -1281,11 +1197,9 @@
             return fetchNearbyDrinks(loc.lat, loc.lng, q);
           }
         }
-        if (cfg.engine === "HYBRID" && cfg.tomtomKey && !tomtomQuotaExhausted) {
+        if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
           const res = await fetch(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(q)}.json?key=${encodeURIComponent(cfg.tomtomKey)}&countrySet=TW&limit=1`);
-          if (res.status === 429 || res.status === 403) {
-            tomtomQuotaExhausted = true;
-          } else {
+          if (res.ok) {
             const data = await res.json();
             if (data.results?.length) {
               const pos = data.results[0].position;
