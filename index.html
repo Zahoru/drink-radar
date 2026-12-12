@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>手搖飲雷達 v3.2｜附近飲料店與團購點餐</title>
+  <title>手搖飲雷達 v3.3｜附近飲料店與團購點餐</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- 載入外部完整全菜單資料庫 -->
-  <script src="./menus.js?v=3.2"></script>
+  <script src="./menus.js?v=3.3"></script>
   <style>
     :root {
       --ios-bg: #F2F2F7;
@@ -55,7 +55,7 @@
         <div class="flex items-center gap-2">
           <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
           <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-          <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.2</span>
+          <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.3</span>
         </div>
 
         <div class="flex items-center gap-2">
@@ -71,7 +71,7 @@
         </div>
       </div>
 
-      <!-- 第二列：iOS 圓角搜尋列 -->
+      <!-- 第二列：iOS 圓角搜尋列（含 500m ~ 5 km 每 0.5 km 級距選單） -->
       <div class="flex items-center gap-1.5">
         <div class="flex-1 flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 transition">
           <button onclick="useCurrentLocation()" title="使用目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
@@ -87,7 +87,12 @@
           <option value="1.0">1 km</option>
           <option value="1.5" selected>1.5 km</option>
           <option value="2.0">2 km</option>
+          <option value="2.5">2.5 km</option>
           <option value="3.0">3 km</option>
+          <option value="3.5">3.5 km</option>
+          <option value="4.0">4 km</option>
+          <option value="4.5">4.5 km</option>
+          <option value="5.0">5 km</option>
         </select>
       </div>
 
@@ -500,9 +505,8 @@
     // ==========================================
     async function fetchTomTomSingleQuery(q, lat, lng, radiusM, apiKey, useCategoryFilter = true) {
       const catParam = useCategoryFilter ? "&categorySet=7315,9376" : "";
-      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=40&countrySet=TW&language=zh-TW${catParam}`;
+      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW${catParam}`;
       const resp = await fetch(url);
-      // 若觸發 429 速率限制，等待 600ms 後重試一次
       if (resp.status === 429) {
         await new Promise(r => setTimeout(r, 600));
         const retryResp = await fetch(url);
@@ -517,7 +521,6 @@
 
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
-      // 精選 8 組高涵蓋查詢，分 4 批（每批僅 2 個請求，間隔 450ms），100% 避開 TomTom 每秒 5 次限流
       const queryTasks = [
         { q: "飲料", cat: true },
         { q: "手搖飲 茶飲", cat: true },
@@ -542,7 +545,6 @@
         }
       }
 
-      // 嚴格排除非飲料類雜訊（洗衣店、銘版公司、便利商店、餐館等）
       const excludeKeywords = [
         "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
         "加油站", "停車場", "銀行", "診所", "藥局", "小魚乾", "麵線", "烤玉米",
