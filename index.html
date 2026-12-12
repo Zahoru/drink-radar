@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v4.3</title>
+  <title>手搖飲雷達 v4.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -86,7 +86,7 @@
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.3</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.4</span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -330,7 +330,7 @@
           <input type="radio" name="engineChoice" value="HYBRID" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
             <div class="font-bold text-neutral-900">雙引擎（TomTom ＋ OSM 並行）</div>
-            <div class="text-neutral-500 mt-0.5">單品牌獨立節流查詢 ＋ 多節點競速 OSM，完整撈出連鎖與在地飲品店。</div>
+            <div class="text-neutral-500 mt-0.5">類別全掃 ＋ 連鎖品牌單詞 ＋ 輕量高速 OSM，完整覆蓋連鎖與在地獨立飲料店。</div>
             <input id="tomtomKeyInput" type="password" placeholder="可貼入個人 TomTom API Key（留空用內建）"
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
@@ -503,7 +503,7 @@
       if (document.getElementById('mapPanel').classList.contains('hidden')) return;
       map.invalidateSize();
       if (radiusCircle) {
-        map.fitBounds(radiusCircle.getBounds(), { padding: [24, 24] });
+        map.fitBounds(radiusCircle.getBounds(), { padding: [36, 36] });
       } else {
         map.setView([currentLat, currentLng], 14);
       }
@@ -575,7 +575,7 @@
     }
 
     // ==========================================
-    // 3. 穩健雙引擎查詢（單品牌獨立節流 TomTom + 競速高速 OSM）
+    // 3. TomTom 類別全掃 + 關鍵字雙軌 & 輕量高速 OSM
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -588,9 +588,10 @@
     const DRINK_POSITIVE_KEYWORDS = [
       "茶", "飲", "奶", "波霸", "珍珠", "仙草", "冬瓜", "拿鐵", "那堤", "歐蕾",
       "萃", "烏龍", "青茶", "紅茶", "綠茶", "咖啡", "果汁", "冰沙", "豆花",
+      "綠豆沙", "甘蔗", "現打", "水果", "水雲朵", "小澄市", "蔗一攤", "大客滿", "活力客",
       "COCO", "UG", "SOMA", "BLIKE", "COMEBUY", "TEA TOP", "UNOCHA", "MOOCHA",
-      "ATTEA", "MACHI", "SHISHENG", "十二韻", "那年那杯", "草笙", "牧夏",
-      "龜記", "一沐日", "叮哥", "好了啦", "特好喝", "歇腳亭", "鹿角巷", "幸福堂", "翰林"
+      "CITEA", "DRINKSTORE", "ATTEA", "MACHI", "SHISHENG", "十二韻", "那年那杯",
+      "草笙", "牧夏", "龜記", "一沐日", "叮哥", "好了啦", "特好喝", "歇腳亭", "鹿角巷", "幸福堂", "翰林"
     ];
 
     function isKnownChainBrand(name) {
@@ -608,25 +609,33 @@
       return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
     }
 
-    // 每個品牌獨立單詞查詢（避免多品牌放同一句被 TomTom AND 排擠），每批 3 個間隔 380ms（低於 5 QPS 限制）
-    async function queryTomTomChainsAndTea(lat, lng, radiusKm, apiKey) {
+    // 結合 TomTom「類別全掃（9376 咖啡茶館 / 7332 專賣店）」+ 通用關鍵字 + 核心品牌單詞
+    async function queryTomTomComprehensive(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
-      const singleTerms = [
-        "50嵐", "得正", "麻古", "迷客夏", "可不可", "清心福全",
-        "一沐日", "龜記", "牧夏", "八曜和茶", "五桐號", "茶湯會",
-        "UG", "烏弄", "大茗", "CoCo", "大苑子", "鶴茶樓", "手搖飲"
+      const tasks = [
+        // 1. 類別全掃（不依賴店名含「飲料」二字，直接抓分類下的茶飲與咖啡館）
+        `https://api.tomtom.com/search/2/categorySearch/${encodeURIComponent("茶飲")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW&categorySet=9376`,
+        `https://api.tomtom.com/search/2/categorySearch/${encodeURIComponent("飲料")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW`,
+        // 2. 高召回通用關鍵字
+        `https://api.tomtom.com/search/2/search/${encodeURIComponent("飲料")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW`,
+        `https://api.tomtom.com/search/2/search/${encodeURIComponent("茶飲")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW`,
+        `https://api.tomtom.com/search/2/search/${encodeURIComponent("手搖")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=80&countrySet=TW&language=zh-TW`,
+        `https://api.tomtom.com/search/2/search/${encodeURIComponent("綠豆沙 甘蔗 紅茶")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW`,
+        // 3. 熱門連鎖單詞補強
+        ...["50嵐", "得正", "麻古", "迷客夏", "可不可", "清心", "一沐日", "龜記", "牧夏", "TEA TOP", "茶的魔手", "八曜", "五桐號", "UG", "水雲朵", "小澄市"].map(
+          b => `https://api.tomtom.com/search/2/search/${encodeURIComponent(b)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=40&countrySet=TW&language=zh-TW`
+        )
       ];
 
       const collected = [];
       let rateLimited = false;
       const batchSize = 3;
 
-      for (let i = 0; i < singleTerms.length; i += batchSize) {
+      for (let i = 0; i < tasks.length; i += batchSize) {
         if (rateLimited) break;
-        const batch = singleTerms.slice(i, i + batchSize);
+        const batch = tasks.slice(i, i + batchSize);
         await Promise.all(
-          batch.map(async (term) => {
-            const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(term)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=40&countrySet=TW&language=zh-TW`;
+          batch.map(async (url) => {
             try {
               const resp = await fetch(url);
               if (resp.status === 429 || resp.status === 403) {
@@ -652,7 +661,7 @@
             } catch (_) {}
           })
         );
-        if (i + batchSize < singleTerms.length && !rateLimited) {
+        if (i + batchSize < tasks.length && !rateLimited) {
           await new Promise(r => setTimeout(r, 380));
         }
       }
@@ -660,11 +669,11 @@
       return { items: collected, rateLimited };
     }
 
-    // 4 台 Overpass 節點同時競速 + 索引精確查詢，秒抓所有建檔店家
+    // 輕量極速 OSM 查詢（僅查 beverages 與 tea，拿掉資料量過大易超時的 cafe）
     async function queryOsmStoresFastRace(lat, lng, radiusKm) {
       const bb = getBoundingBox(lat, lng, radiusKm);
       const bboxStr = `${bb.south},${bb.west},${bb.north},${bb.east}`;
-      const ql = `[out:json][timeout:14];(node["shop"="beverages"](${bboxStr});node["shop"="tea"](${bboxStr});node["amenity"="cafe"](${bboxStr}););out;`;
+      const ql = `[out:json][timeout:12];(node["shop"="beverages"](${bboxStr});node["shop"="tea"](${bboxStr}););out;`;
 
       const endpoints = [
         "https://overpass-api.de/api/interpreter",
@@ -750,7 +759,7 @@
 
     function isSamePhysicalStore(a, b) {
       const distKm = haversineKm(a.lat, a.lng, b.lat, b.lng);
-      if (distKm > 0.25) return false;
+      if (distKm > 0.22) return false;
 
       const groupA = extractBrandGroup(a.name);
       const groupB = extractBrandGroup(b.name);
@@ -761,7 +770,7 @@
 
       const roadA = (a.address || "").match(/[\u4e00-\u9fa5]+(路|街|大道)/)?.[0];
       const roadB = (b.address || "").match(/[\u4e00-\u9fa5]+(路|街|大道)/)?.[0];
-      if (roadA && roadB && roadA !== roadB && distKm > 0.1) return false;
+      if (roadA && roadB && roadA !== roadB && distKm > 0.08) return false;
 
       return true;
     }
@@ -875,9 +884,9 @@
         let diagLabel = '';
 
         if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
-          document.getElementById('loadingMsg').innerText = "正在搜尋各大連鎖與附近手搖飲...";
+          document.getElementById('loadingMsg').innerText = "正在全面搜尋類別、連鎖與在地飲料店...";
           const [ttRes, osmRes] = await Promise.allSettled([
-            queryTomTomChainsAndTea(lat, lng, radiusKm, cfg.tomtomKey),
+            queryTomTomComprehensive(lat, lng, radiusKm, cfg.tomtomKey),
             queryOsmStoresFastRace(lat, lng, radiusKm)
           ]);
           const ttData = ttRes.status === "fulfilled" ? ttRes.value : { items: [], rateLimited: false };
