@@ -1,0 +1,1747 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手搖飲雷達 DrinkRadar｜免Key開箱即用實測版</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <!-- Leaflet 互動地圖 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            tea: {
+              50: '#f2fbf6',
+              100: '#e0f5ea',
+              200: '#c2ead6',
+              500: '#1f9d63',
+              600: '#167e4f',
+              700: '#126440',
+              900: '#0e422b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f8faf9;
+    }
+
+    /* 捲軸美化 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* 距離滑桿美化 */
+    input[type=range] { -webkit-appearance: none; background: transparent; }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: #167e4f;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+      cursor: pointer;
+      margin-top: -6px;
+      transition: transform 0.15s ease;
+    }
+    input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      cursor: pointer;
+      background: #cce8d9;
+      border-radius: 999px;
+    }
+
+    /* 使用者定位脈衝光環 */
+    .user-pulse {
+      width: 18px;
+      height: 18px;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      animation: pulse-ring 2s infinite;
+    }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.65); }
+      70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+
+    /* 地圖飲料店 Pin 樣式 */
+    .drink-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      border-radius: 9999px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .drink-pin:hover, .drink-pin.selected {
+      transform: scale(1.25);
+      z-index: 999 !important;
+      box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.35);
+    }
+
+    /* 抽屜動畫 */
+    .drawer-open { transform: translateX(0%); }
+    .drawer-closed { transform: translateX(100%); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden flex flex-col h-screen">
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-slate-200/90 shadow-xs z-30 shrink-0">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
+      <!-- 第一列：標題 + 定位/地址搜尋 + 半徑滑桿 -->
+      <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+        
+        <!-- 品牌標題 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-tea-500 to-tea-700 text-white flex items-center justify-center shadow-sm text-xl">
+              🧋
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="font-black text-base sm:text-lg tracking-tight text-slate-900">手搖飲雷達</h1>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">免Key實測版</span>
+              </div>
+              <p class="text-[11px] text-slate-500 hidden sm:block">OpenStreetMap 實時店家 × A+B 雙軌菜單引擎</p>
+            </div>
+          </div>
+
+          <!-- 手機版快速操作鈕 -->
+          <div class="flex items-center gap-2 lg:hidden">
+            <button onclick="openSchemaBModal()" class="p-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold" title="管理方案B菜單庫">
+              <i class="fa-solid fa-database"></i>
+            </button>
+            <button onclick="openCartModal()" class="relative p-2 rounded-xl bg-tea-50 text-tea-700 border border-tea-200 text-xs font-bold">
+              <i class="fa-solid fa-bag-shopping"></i>
+              <span id="mobile-cart-badge" class="hidden absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-orange-600 text-white text-[10px] flex items-center justify-center">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 定位與地址搜尋框 -->
+        <div class="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <button id="btn-gps" onclick="locateUserGPS()" class="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-tea-50 hover:bg-tea-100 text-tea-700 font-bold text-xs sm:text-sm border border-tea-200 transition shrink-0 active:scale-95">
+            <i class="fa-solid fa-location-crosshairs text-tea-600"></i>
+            <span>目前位置</span>
+          </button>
+
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input 
+              id="address-input" 
+              type="text" 
+              value="台中逢甲夜市"
+              placeholder="輸入台灣地址或地標（如：台北101、新竹科學園區、高雄巨蛋）"
+              onkeydown="if(event.key==='Enter') searchAddress()"
+              class="w-full pl-9 pr-16 py-2 rounded-xl bg-slate-100/90 focus:bg-white text-xs sm:text-sm text-slate-800 border border-slate-200 focus:border-tea-500 focus:ring-2 focus:ring-tea-500/20 outline-none transition"
+            />
+            <button onclick="searchAddress()" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 rounded-lg bg-tea-600 hover:bg-tea-700 text-white text-xs font-bold transition">
+              搜尋
+            </button>
+          </div>
+        </div>
+
+        <!-- 距離滑桿 & 管理方案B按鈕 -->
+        <div class="flex items-center justify-between lg:justify-end gap-3 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-semibold text-slate-600 shrink-0">半徑</span>
+            <input 
+              id="radius-slider" 
+              type="range" 
+              min="0.5" 
+              max="5.0" 
+              step="0.5" 
+              value="1.5"
+              oninput="document.getElementById('radius-val').textContent = parseFloat(this.value).toFixed(1) + ' km'"
+              onchange="handleRadiusChange(this.value)"
+              class="w-24 sm:w-32"
+            />
+            <span id="radius-val" class="text-xs sm:text-sm font-black text-tea-700 min-w-[48px] text-right">1.5 km</span>
+          </div>
+
+          <button onclick="openSchemaBModal()" class="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition shrink-0">
+            <i class="fa-solid fa-box-archive text-amber-600"></i>
+            <span>管理方案B菜單庫</span>
+          </button>
+
+          <button onclick="openCartModal()" class="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-tea-600 hover:bg-tea-700 text-white text-xs font-bold transition shrink-0">
+            <i class="fa-solid fa-bag-shopping"></i>
+            <span>團購單 (<span id="desktop-cart-count">0</span>)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二列：快速測試地點膠囊 + 篩選開關 -->
+      <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <span class="text-[11px] font-semibold text-slate-400 shrink-0">實測地標：</span>
+          <button onclick="quickSearch('台中逢甲夜市')" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 hover:bg-tea-100 hover:text-tea-800 text-slate-600 transition shrink-0">📍 台中逢甲夜市</button>
+          <button onclick="quickSearch('台北信義商圈')" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 hover:bg-tea-100 hover:text-tea-800 text-slate-600 transition shrink-0">📍 台北信義商圈</button>
+          <button onclick="quickSearch('高雄漢神巨蛋')" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 hover:bg-tea-100 hover:text-tea-800 text-slate-600 transition shrink-0">📍 高雄巨蛋</button>
+          <button onclick="quickSearch('新竹科學園區')" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 hover:bg-tea-100 hover:text-tea-800 text-slate-600 transition shrink-0">📍 新竹科學園區</button>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium text-slate-700">
+            <input id="filter-has-menu" type="checkbox" onchange="renderStoreListAndMap()" class="rounded text-tea-600 focus:ring-tea-500 w-3.5 h-3.5" />
+            <span>只顯示已收錄菜單 (A+B)</span>
+          </label>
+          <span id="region-indicator" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[11px]">目前判定：中南區定價</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 手機版：列表 / 地圖 切換列 -->
+  <div class="lg:hidden bg-white border-b border-slate-200 px-4 py-2 flex gap-2 shrink-0">
+    <button id="tab-mobile-list" onclick="toggleMobileTab('list')" class="flex-1 py-1.5 rounded-xl text-xs font-bold bg-tea-600 text-white transition">
+      <i class="fa-solid fa-list-ul mr-1"></i>店家列表 (<span id="mobile-store-count">0</span>)
+    </button>
+    <button id="tab-mobile-map" onclick="toggleMobileTab('map')" class="flex-1 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 transition">
+      <i class="fa-solid fa-map-location-dot mr-1"></i>地圖檢視
+    </button>
+  </div>
+
+  <!-- 主內容區：左側店家清單 + 右側地圖 -->
+  <main class="flex-1 flex overflow-hidden relative max-w-[1600px] w-full mx-auto">
+    
+    <!-- 左側邊欄 -->
+    <aside id="panel-list" class="w-full lg:w-[440px] xl:w-[480px] bg-white border-r border-slate-200 flex flex-col h-full shrink-0">
+      <!-- 狀態列 -->
+      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+        <div id="api-status-text" class="text-xs text-slate-600 truncate font-medium">
+          準備就緒，點擊搜尋探索附近手搖飲
+        </div>
+        <span class="text-xs font-bold text-tea-700 bg-tea-100 px-2.5 py-0.5 rounded-full shrink-0">
+          共 <span id="store-count-badge">0</span> 家
+        </span>
+      </div>
+
+      <!-- 載入中遮罩 -->
+      <div id="loading-indicator" class="hidden py-12 px-4 text-center">
+        <div class="inline-block w-8 h-8 border-4 border-tea-200 border-t-tea-600 rounded-full animate-spin mb-3"></div>
+        <p id="loading-msg" class="text-sm font-bold text-slate-700">正在向 OpenStreetMap 查詢附近飲料店...</p>
+        <p class="text-xs text-slate-400 mt-1">完全免 API Key，若主伺服器忙碌將自動切換備援鏡像</p>
+      </div>
+
+      <!-- 錯誤提示框 -->
+      <div id="error-box" class="hidden m-4 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs space-y-2">
+        <div class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation"></i> 查詢發生問題</div>
+        <p id="error-msg"></p>
+        <button onclick="fetchNearbyDrinks(state.lat, state.lng)" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700 transition">
+          重新嘗試查詢
+        </button>
+      </div>
+
+      <!-- 店家卡片捲動清單 -->
+      <div id="store-list-container" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
+    </aside>
+
+    <!-- 右側互動地圖 -->
+    <section id="panel-map" class="hidden lg:block flex-1 relative h-full bg-slate-100">
+      <div id="map" class="w-full h-full z-10"></div>
+
+      <!-- 地圖圖例 -->
+      <div class="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow-md border border-slate-200/80 text-xs space-y-1.5">
+        <div class="font-bold text-slate-800 mb-1">圖標顏色說明</div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-tea-600 inline-block"></span>
+          <span>方案A：連鎖品牌標準庫</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+          <span>方案B：在地收錄菜單庫</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-slate-500 inline-block"></span>
+          <span>OSM 店家（可點擊新增菜單）</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 右側滑出式菜單抽屜 -->
+  <div id="drawer-backdrop" onclick="closeMenuDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-[1000] hidden"></div>
+  <aside id="menu-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[500px] md:w-[560px] bg-white shadow-2xl z-[1001] drawer-closed transition-transform duration-300 ease-out flex flex-col">
+    
+    <!-- 抽屜頂部資訊區 -->
+    <div id="drawer-header" class="p-5 bg-gradient-to-br from-tea-700 to-emerald-600 text-white shrink-0 relative">
+      <button onclick="closeMenuDrawer()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div id="drawer-source-tag" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-black/25 text-white mb-2"></div>
+      <h2 id="drawer-title" class="text-xl font-black tracking-tight pr-8">店名</h2>
+
+      <div class="mt-2 space-y-1 text-xs text-tea-50">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-location-dot w-4 text-center"></i>
+          <span id="drawer-address" class="truncate">地址資訊</span>
+          <span id="drawer-dist" class="ml-auto font-bold bg-black/20 px-2 py-0.5 rounded shrink-0">0.0 km</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <i class="fa-regular fa-clock w-4 text-center"></i>
+          <span id="drawer-hours">營業時間未登錄</span>
+        </div>
+      </div>
+
+      <!-- 電話撥打與操作按鈕列 -->
+      <div id="drawer-phone-actions" class="mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center gap-2">
+        <!-- 由 JS 動態填入電話或 Google 搜尋電話連結 -->
+      </div>
+    </div>
+
+    <!-- 店內飲品搜尋 & 新增方案B菜單按鈕 -->
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 shrink-0">
+      <div class="relative flex-1">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input 
+          id="menu-filter-input" 
+          type="text" 
+          placeholder="搜尋店內飲料（如：烏龍、波霸、拿鐵...）"
+          oninput="renderDrawerMenuContent()"
+          class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm focus:border-tea-500 outline-none"
+        />
+      </div>
+      <button onclick="openEditStoreMenuModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shrink-0 shadow-xs">
+        <i class="fa-solid fa-pen-to-square mr-1"></i>編輯/收錄菜單
+      </button>
+    </div>
+
+    <!-- 菜單列表內容區 -->
+    <div id="drawer-menu-body" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white"></div>
+
+    <!-- 抽屜底部：團購試算狀態列 -->
+    <div class="p-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+      <div>
+        <div class="text-[11px] text-slate-400">團購試算單（點擊價格按鈕加入）</div>
+        <div class="text-sm font-bold">
+          已選 <span id="drawer-cart-cups" class="text-amber-400">0</span> 杯 · 
+          預估 <span id="drawer-cart-price" class="text-emerald-400">$0</span>
+        </div>
+      </div>
+      <button onclick="openCartModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">
+        檢視明細 / 複製清單
+      </button>
+    </div>
+  </aside>
+
+  <!-- 彈窗 1：新增 / 編輯此店菜單（方案 B 收錄） -->
+  <div id="edit-menu-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[1100] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
+      <div class="p-4 sm:p-5 bg-amber-50 border-b border-amber-100 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-700 bg-amber-200/60 px-2 py-0.5 rounded-full">方案 B｜在地菜單庫擴充</span>
+          <h3 id="edit-modal-store-name" class="font-black text-slate-900 text-base mt-1">編輯店家菜單</h3>
+        </div>
+        <button onclick="closeEditStoreMenuModal()" class="w-8 h-8 rounded-full hover:bg-amber-200/50 text-slate-500 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs sm:text-sm">
+        <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          💡 在這裡新增的菜單會儲存在瀏覽器的 <b>localStorage</b> 中，下次搜尋到這家店時會自動匹配顯示為「方案B：在地收錄菜單」！
+        </p>
+
+        <!-- 快速新增單筆飲品表單 -->
+        <div class="space-y-2.5">
+          <div class="font-bold text-slate-800">快速新增飲品項目：</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="new-item-cat" type="text" value="招牌推薦" placeholder="分類（如：原茶、奶茶）" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input id="new-item-name" type="text" placeholder="飲品名稱（如：黑糖珍珠鮮奶）" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="new-item-m" type="number" placeholder="中杯 M 價格" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input id="new-item-l" type="number" placeholder="大杯 L 價格" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <button onclick="addCustomMenuItemToDraft()" class="px-3 py-2 rounded-xl bg-tea-600 hover:bg-tea-700 text-white font-bold text-xs transition">
+              + 加入品項
+            </button>
+          </div>
+        </div>
+
+        <!-- 目前草稿品項列表 -->
+        <div>
+          <div class="font-bold text-slate-800 mb-2">目前收錄品項預覽：</div>
+          <div id="custom-draft-list" class="space-y-1.5 max-h-48 overflow-y-auto border border-slate-200 rounded-xl p-2.5 bg-slate-50/50"></div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button onclick="closeEditStoreMenuModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-100">取消</button>
+        <button onclick="saveCustomMenuToStorage()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm">儲存至方案B菜單庫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 2：管理方案 B 全部在地菜單庫（匯出/匯入 JSON） -->
+  <div id="schema-b-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[1100] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[88vh]">
+      <div class="p-5 bg-slate-800 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-black text-base">📦 方案 B：在地店家菜單資料庫管理</h3>
+          <p class="text-xs text-slate-300 mt-0.5">支援 JSON 匯入/匯出備份，與 OpenStreetMap 店家自動座標比對</p>
+        </div>
+        <button onclick="closeSchemaBModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1 text-xs">
+        <div>
+          <div class="font-bold text-slate-700 mb-1.5">已收錄的在地店家清單：</div>
+          <div id="schema-b-store-list" class="space-y-2 max-h-44 overflow-y-auto"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-bold text-slate-700">JSON 批次匯入 / 匯出資料區：</span>
+            <button onclick="exportSchemaBJson()" class="px-2.5 py-1 rounded-lg bg-tea-100 text-tea-800 font-bold hover:bg-tea-200">
+              <i class="fa-regular fa-copy mr-1"></i>複製全部 JSON
+            </button>
+          </div>
+          <textarea id="schema-b-json-textarea" rows="5" placeholder="在此貼上方案 B 菜單 JSON 陣列進行批次匯入..." class="w-full p-2.5 rounded-xl border border-slate-300 font-mono text-[11px] focus:border-tea-500 outline-none"></textarea>
+          <button onclick="importSchemaBJson()" class="mt-2 w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold transition">
+            匯入並合併 JSON 資料
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 3：團購試算明細單 -->
+  <div id="cart-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[1100] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[88vh]">
+      <div class="p-4 sm:p-5 bg-tea-700 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-black text-base">🛒 訂飲料團購試算清單</h3>
+          <p class="text-xs text-tea-100">可為每杯設定甜度冰塊，一鍵複製貼到群組</p>
+        </div>
+        <button onclick="closeCartModal()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="cart-modal-list" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+
+      <div class="p-4 bg-slate-50 border-t border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-600">總計杯數與金額</span>
+          <span class="text-lg font-black text-tea-700"><span id="modal-cart-cups">0</span> 杯 · $<span id="modal-cart-total">0</span></span>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="clearCart()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-bold">清空</button>
+          <button onclick="copyCartOrderText()" class="flex-1 py-2.5 rounded-xl bg-tea-600 hover:bg-tea-700 text-white text-xs font-black shadow-sm">
+            <i class="fa-regular fa-clipboard mr-1"></i>一鍵複製訂購明細（LINE 格式）
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 方案 A：台灣 15 大連鎖手搖飲標準菜單庫（含北區 / 中南區定價）
+    // =========================================================================
+    const CHAIN_BRANDS_DB = [
+      {
+        brand: "50嵐",
+        keywords: ["50嵐", "五十嵐"],
+        north: [
+          { category: "找好茶", items: [
+            { name: "四季春青茶", m: 35, l: 40, note: "推薦無糖微冰" },
+            { name: "茉莉綠茶", m: 35, l: 40, note: "" },
+            { name: "阿薩姆紅茶", m: 35, l: 40, note: "" },
+            { name: "黃金烏龍", m: 35, l: 40, note: "" }
+          ]},
+          { category: "找口感", items: [
+            { name: "1號（四季春+珍波椰）", m: 40, l: 50, note: "招牌咀嚼系" },
+            { name: "波霸奶茶", m: 50, l: 60, note: "" },
+            { name: "珍珠奶茶", m: 50, l: 60, note: "" }
+          ]},
+          { category: "找拿鐵", items: [
+            { name: "紅茶拿鐵", m: 60, l: 75, note: "鮮奶調製" },
+            { name: "波霸紅茶拿鐵", m: 60, l: 75, note: "免費加波霸" },
+            { name: "燕麥紅茶拿鐵", m: 60, l: 75, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "找好茶", items: [
+            { name: "四季春青茶", m: 30, l: 35, note: "推薦無糖微冰" },
+            { name: "茉莉綠茶", m: 30, l: 35, note: "" },
+            { name: "阿薩姆紅茶", m: 30, l: 35, note: "" },
+            { name: "黃金烏龍", m: 30, l: 35, note: "" }
+          ]},
+          { category: "找口感", items: [
+            { name: "1號（四季春+珍波椰）", m: 35, l: 45, note: "招牌咀嚼系" },
+            { name: "波霸奶茶", m: 45, l: 55, note: "" },
+            { name: "珍珠奶茶", m: 45, l: 55, note: "" }
+          ]},
+          { category: "找拿鐵", items: [
+            { name: "紅茶拿鐵", m: 55, l: 65, note: "鮮奶調製" },
+            { name: "波霸紅茶拿鐵", m: 55, l: 65, note: "免費加波霸" },
+            { name: "燕麥紅茶拿鐵", m: 55, l: 65, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "可不可熟成紅茶",
+        keywords: ["可不可"],
+        north: [
+          { category: "單品茶", items: [
+            { name: "熟成紅茶", m: 35, l: 40, note: "果香濃郁" },
+            { name: "麗春紅茶", m: 35, l: 40, note: "花香清甜" },
+            { name: "太妃紅茶", m: 40, l: 45, note: "焦糖烘焙香" },
+            { name: "春芽綠茶", m: 35, l: 40, note: "" }
+          ]},
+          { category: "歐蕾與特調", items: [
+            { name: "熟成歐蕾", m: 50, l: 60, note: "鮮奶茶" },
+            { name: "白玉歐蕾", m: 60, l: 70, note: "人氣白玉珍珠" },
+            { name: "熟成冷露", m: 35, l: 40, note: "冬瓜+熟成紅茶" },
+            { name: "春梅冰茶", m: 45, l: 55, note: "冬瓜話梅" }
+          ]}
+        ],
+        south: [
+          { category: "單品茶", items: [
+            { name: "熟成紅茶", m: 30, l: 35, note: "果香濃郁" },
+            { name: "麗春紅茶", m: 30, l: 35, note: "花香清甜" },
+            { name: "太妃紅茶", m: 35, l: 40, note: "焦糖烘焙香" },
+            { name: "春芽綠茶", m: 30, l: 35, note: "" }
+          ]},
+          { category: "歐蕾與特調", items: [
+            { name: "熟成歐蕾", m: 45, l: 55, note: "鮮奶茶" },
+            { name: "白玉歐蕾", m: 55, l: 65, note: "人氣白玉珍珠" },
+            { name: "熟成冷露", m: 30, l: 35, note: "冬瓜+熟成紅茶" },
+            { name: "春梅冰茶", m: 40, l: 50, note: "冬瓜話梅" }
+          ]}
+        ]
+      },
+      {
+        brand: "麻古茶坊",
+        keywords: ["麻古"],
+        north: [
+          { category: "芝芝果粒系列", items: [
+            { name: "芝芝葡萄果粒", m: null, l: 95, note: "巨峰葡萄+綠茶凍+起司奶蓋" },
+            { name: "芝芝芒果果粒", m: null, l: 95, note: "季節限定" },
+            { name: "芝芝金萱雙Q", m: 55, l: 65, note: "波霸+椰果" }
+          ]},
+          { category: "果粒與原茶", items: [
+            { name: "楊枝甘露 2.0", m: null, l: 85, note: "經典必喝" },
+            { name: "柳橙果粒茶", m: null, l: 75, note: "新鮮柳橙原汁" },
+            { name: "高山金萱茶", m: 35, l: 40, note: "南投高山茶葉" }
+          ]}
+        ],
+        south: [
+          { category: "芝芝果粒系列", items: [
+            { name: "芝芝葡萄果粒", m: null, l: 85, note: "巨峰葡萄+綠茶凍+起司奶蓋" },
+            { name: "芝芝芒果果粒", m: null, l: 90, note: "季節限定" },
+            { name: "芝芝金萱雙Q", m: 50, l: 60, note: "波霸+椰果" }
+          ]},
+          { category: "果粒與原茶", items: [
+            { name: "楊枝甘露 2.0", m: null, l: 80, note: "經典必喝" },
+            { name: "柳橙果粒茶", m: null, l: 65, note: "新鮮柳橙原汁" },
+            { name: "高山金萱茶", m: 30, l: 35, note: "南投高山茶葉" }
+          ]}
+        ]
+      },
+      {
+        brand: "得正 OOLONG TEA PROJECT",
+        keywords: ["得正"],
+        north: [
+          { category: "烏龍原茶", items: [
+            { name: "春烏龍", m: 35, l: 40, note: "輕焙花香" },
+            { name: "輕烏龍", m: 35, l: 40, note: "中焙回甘" },
+            { name: "焙烏龍", m: 40, l: 45, note: "重焙炭香" }
+          ]},
+          { category: "奶蓋與特調", items: [
+            { name: "芝士奶蓋春烏龍", m: 55, l: 65, note: "招牌必點" },
+            { name: "焙烏龍鮮奶", m: 60, l: 70, note: "" },
+            { name: "檸檬春烏龍", m: 55, l: 65, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "烏龍原茶", items: [
+            { name: "春烏龍", m: 30, l: 35, note: "輕焙花香" },
+            { name: "輕烏龍", m: 30, l: 35, note: "中焙回甘" },
+            { name: "焙烏龍", m: 35, l: 40, note: "重焙炭香" }
+          ]},
+          { category: "奶蓋與特調", items: [
+            { name: "芝士奶蓋春烏龍", m: 50, l: 60, note: "招牌必點" },
+            { name: "焙烏龍鮮奶", m: 55, l: 65, note: "" },
+            { name: "檸檬春烏龍", m: 50, l: 60, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "清心福全",
+        keywords: ["清心"],
+        north: [
+          { category: "經典原茶與特調", items: [
+            { name: "烏龍綠茶", m: 35, l: 40, note: "經典不敗" },
+            { name: "多多綠茶", m: 45, l: 55, note: "養樂多綠" },
+            { name: "珍珠奶茶", m: 50, l: 60, note: "" },
+            { name: "優多綠茶", m: 45, l: 55, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "經典原茶與特調", items: [
+            { name: "烏龍綠茶", m: 30, l: 35, note: "經典不敗" },
+            { name: "多多綠茶", m: 40, l: 50, note: "養樂多綠" },
+            { name: "珍珠奶茶", m: 45, l: 55, note: "" },
+            { name: "優多綠茶", m: 40, l: 50, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "迷客夏 Milksha",
+        keywords: ["迷客夏", "milksha"],
+        north: [
+          { category: "綠光牧場鮮奶", items: [
+            { name: "珍珠紅茶拿鐵", m: 60, l: 70, note: "白玉珍珠+綠光鮮奶" },
+            { name: "大正紅茶拿鐵", m: 50, l: 60, note: "古早味決明子香" },
+            { name: "大甲芋頭鮮奶", m: 65, l: 85, note: "綿密手搗芋泥" },
+            { name: "手炒黑糖鮮奶", m: 60, l: 80, note: "" }
+          ]},
+          { category: "愛茶的牛", items: [
+            { name: "娜杯紅茶", m: 35, l: 40, note: "焦糖香氣紅茶" },
+            { name: "原鄉四季", m: 35, l: 40, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "綠光牧場鮮奶", items: [
+            { name: "珍珠紅茶拿鐵", m: 55, l: 65, note: "白玉珍珠+綠光鮮奶" },
+            { name: "大正紅茶拿鐵", m: 45, l: 55, note: "古早味決明子香" },
+            { name: "大甲芋頭鮮奶", m: 65, l: 85, note: "綿密手搗芋泥" },
+            { name: "手炒黑糖鮮奶", m: 60, l: 80, note: "" }
+          ]},
+          { category: "愛茶的牛", items: [
+            { name: "娜杯紅茶", m: 30, l: 35, note: "焦糖香氣紅茶" },
+            { name: "原鄉四季", m: 30, l: 35, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "茶湯會 TP TEA",
+        keywords: ["茶湯會", "tp tea"],
+        north: [
+          { category: "觀音與拿鐵", items: [
+            { name: "觀音拿鐵", m: 60, l: 70, note: "招牌鐵觀音鮮奶茶" },
+            { name: "珍珠奶茶", m: 55, l: 65, note: "春水堂體系招牌" },
+            { name: "翡翠檸檬", m: null, l: 65, note: "黃金比例" },
+            { name: "碳燒鐵觀音", m: 35, l: 40, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "觀音與拿鐵", items: [
+            { name: "觀音拿鐵", m: 55, l: 65, note: "招牌鐵觀音鮮奶茶" },
+            { name: "珍珠奶茶", m: 50, l: 60, note: "春水堂體系招牌" },
+            { name: "翡翠檸檬", m: null, l: 60, note: "黃金比例" },
+            { name: "碳燒鐵觀音", m: 30, l: 35, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "CoCo都可",
+        keywords: ["coco", "都可"],
+        north: [
+          { category: "人氣推薦", items: [
+            { name: "百香雙響炮", m: null, l: 65, note: "百香果+珍珠+椰果" },
+            { name: "珍珠奶茶", m: 45, l: 55, note: "" },
+            { name: "四季春青茶", m: 30, l: 35, note: "" },
+            { name: "星空葡萄", m: null, l: 80, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "人氣推薦", items: [
+            { name: "百香雙響炮", m: null, l: 60, note: "百香果+珍珠+椰果" },
+            { name: "珍珠奶茶", m: 40, l: 50, note: "" },
+            { name: "四季春青茶", m: 25, l: 30, note: "" },
+            { name: "星空葡萄", m: null, l: 75, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "龜記茗品",
+        keywords: ["龜記"],
+        north: [
+          { category: "古早味特調", items: [
+            { name: "紅柚翡翠", m: null, l: 75, note: "每日手挖新鮮紅柚果肉" },
+            { name: "蘋果紅萱", m: null, l: 60, note: "新鮮蘋果原汁+金萱紅茶" },
+            { name: "三十三茶王", m: null, l: 45, note: "三晝夜反覆焙火" },
+            { name: "秀水旺梨春", m: null, l: 65, note: "彰化八卦山土鳳梨" }
+          ]}
+        ],
+        south: [
+          { category: "古早味特調", items: [
+            { name: "紅柚翡翠", m: null, l: 70, note: "每日手挖新鮮紅柚果肉" },
+            { name: "蘋果紅萱", m: null, l: 55, note: "新鮮蘋果原汁+金萱紅茶" },
+            { name: "三十三茶王", m: null, l: 40, note: "三晝夜反覆焙火" },
+            { name: "秀水旺梨春", m: null, l: 60, note: "彰化八卦山土鳳梨" }
+          ]}
+        ]
+      },
+      {
+        brand: "五桐號 WooTEA",
+        keywords: ["五桐號", "wootea"],
+        north: [
+          { category: "凍飲與奶霜", items: [
+            { name: "綠茶凍五桐奶茶", m: 50, l: 60, note: "招牌手作茶凍" },
+            { name: "杏仁凍五桐茶", m: 45, l: 55, note: "招牌手工杏仁凍" },
+            { name: "最完美楊枝甘露", m: null, l: 95, note: "" },
+            { name: "老實人紅茶", m: 35, l: 40, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "凍飲與奶霜", items: [
+            { name: "綠茶凍五桐奶茶", m: 45, l: 55, note: "招牌手作茶凍" },
+            { name: "杏仁凍五桐茶", m: 40, l: 50, note: "招牌手工杏仁凍" },
+            { name: "最完美楊枝甘露", m: null, l: 90, note: "" },
+            { name: "老實人紅茶", m: 30, l: 35, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "一沐日",
+        keywords: ["一沐日"],
+        north: [
+          { category: "招牌粉粿與草仔粿", items: [
+            { name: "逮丸奶茶", m: null, l: 70, note: "竹香翡翠奶茶+草仔粿（艾草珍珠）" },
+            { name: "油切蕎麥茶+粉粿", m: null, l: 50, note: "招牌Q彈紅茶粉粿" },
+            { name: "粉粿桂花檸檬", m: null, l: 65, note: "酸甜清爽" },
+            { name: "油切蕎麥茶", m: null, l: 40, note: "無咖啡因" }
+          ]}
+        ],
+        south: [
+          { category: "招牌粉粿與草仔粿", items: [
+            { name: "逮丸奶茶", m: null, l: 65, note: "竹香翡翠奶茶+草仔粿（艾草珍珠）" },
+            { name: "油切蕎麥茶+粉粿", m: null, l: 45, note: "招牌Q彈紅茶粉粿" },
+            { name: "粉粿桂花檸檬", m: null, l: 60, note: "酸甜清爽" },
+            { name: "油切蕎麥茶", m: null, l: 35, note: "無咖啡因" }
+          ]}
+        ]
+      },
+      {
+        brand: "八曜和茶",
+        keywords: ["八曜"],
+        north: [
+          { category: "和風穀麥茶", items: [
+            { name: "柚香覺醒307", m: null, l: 67, note: "紅柚+輕焙烏龍307" },
+            { name: "83蜂巢奶茶", m: null, l: 60, note: "燕麥奶風味" },
+            { name: "京彩舞伎奶茶", m: null, l: 65, note: "" },
+            { name: "和風307", m: null, l: 40, note: "無咖啡因穀麥茶" }
+          ]}
+        ],
+        south: [
+          { category: "和風穀麥茶", items: [
+            { name: "柚香覺醒307", m: null, l: 65, note: "紅柚+輕焙烏龍307" },
+            { name: "83蜂巢奶茶", m: null, l: 58, note: "燕麥奶風味" },
+            { name: "京彩舞伎奶茶", m: null, l: 63, note: "" },
+            { name: "和風307", m: null, l: 38, note: "無咖啡因穀麥茶" }
+          ]}
+        ]
+      },
+      {
+        brand: "鶴茶樓",
+        keywords: ["鶴茶樓"],
+        north: [
+          { category: "復刻紅茶與凍飲", items: [
+            { name: "鶴頂紅茶", m: 35, l: 40, note: "熟果香氣" },
+            { name: "桂香烏龍茶", m: 35, l: 40, note: "" },
+            { name: "芝麻糊凍鶴頂那堤", m: 65, l: 75, note: "超濃郁芝麻凍" },
+            { name: "綺夢那堤", m: 55, l: 65, note: "焦糖香氣鮮奶茶" }
+          ]}
+        ],
+        south: [
+          { category: "復刻紅茶與凍飲", items: [
+            { name: "鶴頂紅茶", m: 30, l: 35, note: "熟果香氣" },
+            { name: "桂香烏龍茶", m: 30, l: 35, note: "" },
+            { name: "芝麻糊凍鶴頂那堤", m: 60, l: 70, note: "超濃郁芝麻凍" },
+            { name: "綺夢那堤", m: 50, l: 60, note: "焦糖香氣鮮奶茶" }
+          ]}
+        ]
+      },
+      {
+        brand: "珍煮丹",
+        keywords: ["珍煮丹"],
+        north: [
+          { category: "黑糖珍珠系列", items: [
+            { name: "黑糖珍珠鮮奶", m: 60, l: 80, note: "招牌祖傳黑糖" },
+            { name: "泰泰鮮奶茶", m: 60, l: 75, note: "" },
+            { name: "不知春", m: 35, l: 40, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "黑糖珍珠系列", items: [
+            { name: "黑糖珍珠鮮奶", m: 55, l: 75, note: "招牌祖傳黑糖" },
+            { name: "泰泰鮮奶茶", m: 55, l: 70, note: "" },
+            { name: "不知春", m: 30, l: 35, note: "" }
+          ]}
+        ]
+      },
+      {
+        brand: "大苑子",
+        keywords: ["大苑子"],
+        north: [
+          { category: "鮮果茶飲", items: [
+            { name: "愛文芒果冰沙", m: null, l: 95, note: "季節限定" },
+            { name: "芭樂檸檬", m: null, l: 70, note: "台灣珍珠芭樂+屏東檸檬" },
+            { name: "台灣鮮搾柳丁綠", m: null, l: 75, note: "" },
+            { name: "文山青茶", m: null, l: 40, note: "" }
+          ]}
+        ],
+        south: [
+          { category: "鮮果茶飲", items: [
+            { name: "愛文芒果冰沙", m: null, l: 90, note: "季節限定" },
+            { name: "芭樂檸檬", m: null, l: 65, note: "台灣珍珠芭樂+屏東檸檬" },
+            { name: "台灣鮮搾柳丁綠", m: null, l: 70, note: "" },
+            { name: "文山青茶", m: null, l: 35, note: "" }
+          ]}
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. 方案 B：在地店家菜單庫（預設範本 + localStorage 持久化）
+    // =========================================================================
+    const SCHEMA_B_STORAGE_KEY = "drink_radar_schema_b_v1";
+
+    const DEFAULT_SCHEMA_B = [
+      {
+        storeName: "阿月紅茶冰",
+        lat: 24.1792,
+        lng: 120.6462,
+        categories: [
+          { category: "古早味招牌", items: [
+            { name: "招牌古早味紅茶冰", m: 25, l: 30, note: "傳統決明子香氣" },
+            { name: "冬瓜檸檬", m: 35, l: 45, note: "手工熬煮冬瓜茶" },
+            { name: "鮮奶紅茶", m: 45, l: 55, note: "" }
+          ]}
+        ]
+      },
+      {
+        storeName: "雙生綠豆沙牛奶",
+        lat: 22.9965,
+        lng: 120.2015,
+        categories: [
+          { category: "排隊名店招牌", items: [
+            { name: "招牌綠豆沙牛奶", m: 50, l: 55, note: "綿密綠豆沙搭配香濃鮮奶" },
+            { name: "紅茶牛奶", m: 45, l: 50, note: "" }
+          ]}
+        ]
+      },
+      {
+        storeName: "陳三鼎",
+        lat: 25.0155,
+        lng: 121.5332,
+        categories: [
+          { category: "公館經典", items: [
+            { name: "青蛙撞奶", m: 45, l: null, note: "黑糖粉圓+光泉鮮奶" }
+          ]}
+        ]
+      }
+    ];
+
+    function loadSchemaBStoreList() {
+      try {
+        const raw = localStorage.getItem(SCHEMA_B_STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(SCHEMA_B_STORAGE_KEY, JSON.stringify(DEFAULT_SCHEMA_B));
+          return [...DEFAULT_SCHEMA_B];
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return [...DEFAULT_SCHEMA_B];
+      }
+    }
+
+    function saveSchemaBStoreList(list) {
+      localStorage.setItem(SCHEMA_B_STORAGE_KEY, JSON.stringify(list));
+      state.schemaBList = list;
+    }
+
+    // =========================================================================
+    // 3. 應用程式狀態與地圖引擎初始化
+    // =========================================================================
+    let state = {
+      lat: 24.1788, // 預設台中逢甲夜市
+      lng: 120.6465,
+      centerName: "台中逢甲夜市",
+      radiusKm: 1.5,
+      stores: [],
+      selectedStore: null,
+      schemaBList: loadSchemaBStoreList(),
+      cart: [],
+      draftCategories: []
+    };
+
+    let map = null;
+    let centerMarker = null;
+    let radiusCircle = null;
+    let markersLayer = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      // 啟動後自動實測查詢預設地點（台中逢甲夜市）
+      searchAddress();
+    });
+
+    function initMap() {
+      map = L.map('map', { zoomControl: false }).setView([state.lat, state.lng], 15);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+      }).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    // Haversine 球面距離計算（回傳公尺）
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return 2 * R * Math.atan2(mathSqrtSafe(a), mathSqrtSafe(1 - a));
+    }
+    function mathSqrtSafe(v) { return Math.sqrt(Math.max(0, v)); }
+
+    // 判斷北區 / 中南區定價（北北基桃竹宜：緯度 > 24.55 或地址包含北部縣市）
+    function detectIsNorthRegion(lat, addressText = "") {
+      const northKeywords = ["台北", "臺北", "新北", "基隆", "桃園", "新竹", "宜蘭"];
+      if (northKeywords.some(k => addressText.includes(k))) return true;
+      return lat > 24.55;
+    }
+
+    // =========================================================================
+    // 4. 真實開源 API 串接：Nominatim 地址解析 & Overpass 附近飲料店查詢
+    // =========================================================================
+
+    // GPS 取得目前位置
+    function locateUserGPS() {
+      if (!navigator.geolocation) {
+        showToast("❌ 您的瀏覽器不支援地理定位，請直接輸入地址搜尋");
+        return;
+      }
+
+      const btn = document.getElementById('btn-gps');
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-tea-600"></i><span>定位中...</span>`;
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          btn.innerHTML = `<i class="fa-solid fa-location-crosshairs text-tea-600"></i><span>目前位置</span>`;
+          state.lat = pos.coords.latitude;
+          state.lng = pos.coords.longitude;
+          state.centerName = "目前 GPS 定位位置";
+          document.getElementById('address-input').value = `GPS (${state.lat.toFixed(4)}, ${state.lng.toFixed(4)})`;
+          fetchNearbyDrinks(state.lat, state.lng);
+        },
+        (err) => {
+          btn.innerHTML = `<i class="fa-solid fa-location-crosshairs text-tea-600"></i><span>目前位置</span>`;
+          showToast("⚠️ 無法取得 GPS 權限，請確認瀏覽器定位已開啟或改用地址搜尋");
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    // 快速測試地標按鈕
+    function quickSearch(placeName) {
+      document.getElementById('address-input').value = placeName;
+      searchAddress();
+    }
+
+    // 呼叫 Nominatim API 將地址轉經緯度
+    async function searchAddress() {
+      const query = document.getElementById('address-input').value.trim();
+      if (!query) {
+        showToast("請輸入台灣地址或地標名稱");
+        return;
+      }
+
+      setLoadingState(true, `正在透過 Nominatim 解析「${query}」座標...`);
+
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=tw&limit=1&q=${encodeURIComponent(query)}`;
+        const resp = await fetch(url, {
+          headers: { 'Accept-Language': 'zh-TW,zh;q=0.9' }
+        });
+        if (!resp.ok) throw new Error("Nominatim 地理編碼服務暫時無回應");
+
+        const results = await resp.json();
+        if (!results || results.length === 0) {
+          throw new Error(`找不到「${query}」的座標，請嘗試輸入更完整的路名或知名地標`);
+        }
+
+        const top = results[0];
+        state.lat = parseFloat(top.lat);
+        state.lng = parseFloat(top.lon);
+        state.centerName = query;
+
+        await fetchNearbyDrinks(state.lat, state.lng);
+      } catch (err) {
+        setLoadingState(false);
+        showErrorBox(err.message);
+      }
+    }
+
+    function handleRadiusChange(val) {
+      state.radiusKm = parseFloat(val);
+      fetchNearbyDrinks(state.lat, state.lng);
+    }
+
+    // 呼叫 Overpass API 查詢真實附近飲料店（含備援伺服器自動切換）
+    async function fetchNearbyDrinks(lat, lng) {
+      const radiusM = Math.round(state.radiusKm * 1000);
+      updateMapCenterAndCircle(lat, lng, radiusM);
+
+      const isNorth = detectIsNorthRegion(lat, state.centerName);
+      const regionBadge = document.getElementById('region-indicator');
+      regionBadge.textContent = isNorth ? "目前判定：北區定價（北北基桃竹宜）" : "目前判定：中南區定價";
+
+      setLoadingState(true, `正在查詢半徑 ${state.radiusKm.toFixed(1)} km 內的真實飲料店...`);
+
+      // Overpass QL：同時搜尋 beverages、tea 商店，以及包含手搖飲關鍵字的 cafe / fast_food
+      const brandRegex = CHAIN_BRANDS_DB.flatMap(b => b.keywords).join("|");
+      const drinkRegex = `飲料|茶飲|手搖|紅茶|綠茶|烏龍|奶茶|果汁|綠豆沙|黑糖|咖啡|${brandRegex}`;
+
+      const overpassQuery = `
+        [out:json][timeout:20];
+        (
+          node["shop"~"beverages|tea"](around:${radiusM},${lat},${lng});
+          way["shop"~"beverages|tea"](around:${radiusM},${lat},${lng});
+          node["amenity"~"cafe|fast_food"]["name"~"${drinkRegex}",i](around:${radiusM},${lat},${lng});
+          way["amenity"~"cafe|fast_food"]["name"~"${drinkRegex}",i](around:${radiusM},${lat},${lng});
+        );
+        out center;
+      `;
+
+      const endpoints = [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter"
+      ];
+
+      let rawData = null;
+      let lastErr = null;
+
+      for (let i = 0; i < endpoints.length; i++) {
+        try {
+          if (i > 0) {
+            setLoadingState(true, "主伺服器較忙碌，自動切換至備援鏡像伺服器查詢中...");
+          }
+          const resp = await fetch(endpoints[i], {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+            body: "data=" + encodeURIComponent(overpassQuery)
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          rawData = await resp.json();
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+
+      setLoadingState(false);
+
+      if (!rawData) {
+        showErrorBox(`OpenStreetMap Overpass 伺服器目前連線逾時（${lastErr?.message || "網路錯誤"}），請稍候幾秒再點擊重新查詢。`);
+        return;
+      }
+
+      // 整理與去重回傳的節點資料
+      const seenNamesCoords = new Set();
+      const parsedStores = [];
+
+      (rawData.elements || []).forEach(el => {
+        const tags = el.tags || {};
+        const name = tags.name || tags["name:zh"] || tags["brand"];
+        if (!name) return;
+
+        const elLat = el.lat ?? el.center?.lat;
+        const elLng = el.lon ?? el.center?.lon;
+        if (elLat == null || elLng == null) return;
+
+        // 過濾純連鎖西式速食店（如麥當勞/肯德基若誤中）
+        if (/麥當勞|肯德基|摩斯漢堡|漢堡王|必勝客|達美樂/.test(name)) return;
+
+        const dedupKey = `${name}_${elLat.toFixed(4)}_${elLng.toFixed(4)}`;
+        if (seenNamesCoords.has(dedupKey)) return;
+        seenNamesCoords.add(dedupKey);
+
+        const distM = haversineMeters(lat, lng, elLat, elLng);
+        if (distM > radiusM) return;
+
+        // 組合 OSM 地址與電話標籤
+        const city = tags["addr:city"] || "";
+        const district = tags["addr:district"] || tags["addr:suburb"] || "";
+        const street = tags["addr:street"] || "";
+        const housenumber = tags["addr:housenumber"] || "";
+        const fullAddr = tags["addr:full"] || `${city}${district}${street}${housenumber}`.trim() || "OSM 未登錄詳細門牌（請參考地圖位置）";
+
+        const rawPhone = tags["phone"] || tags["contact:phone"] || tags["contact:mobile"] || "";
+        const hours = tags["opening_hours"] || "";
+
+        // 執行 A + B 雙軌菜單匹配
+        const menuMatch = matchMenuAB(name, fullAddr, elLat, elLng);
+
+        parsedStores.push({
+          osmId: `${el.type}_${el.id}`,
+          name,
+          lat: elLat,
+          lng: elLng,
+          distanceKm: Number((distM / 1000).toFixed(2)),
+          address: fullAddr,
+          phone: rawPhone,
+          hours,
+          menu: menuMatch
+        });
+      });
+
+      parsedStores.sort((a, b) => a.distanceKm - b.distanceKm);
+      state.stores = parsedStores;
+
+      document.getElementById('api-status-text').textContent = `中心：${state.centerName}（半徑 ${state.radiusKm.toFixed(1)} km）`;
+      renderStoreListAndMap();
+    }
+
+    // =========================================================================
+    // 5. A + B 雙軌菜單匹配引擎
+    // =========================================================================
+    function matchMenuAB(storeName, address, lat, lng) {
+      const lowerName = storeName.toLowerCase();
+      const isNorth = detectIsNorthRegion(lat, address);
+
+      // 1. 優先匹配方案 A（15 大連鎖品牌標準庫）
+      for (const brandObj of CHAIN_BRANDS_DB) {
+        if (brandObj.keywords.some(kw => lowerName.includes(kw.toLowerCase()))) {
+          return {
+            type: "A",
+            label: `方案A｜${brandObj.brand} 標準菜單（${isNorth ? "北區定價" : "中南區定價"}）`,
+            categories: isNorth ? brandObj.north : brandObj.south
+          };
+        }
+      }
+
+      // 2. 其次匹配方案 B（在地收錄庫：距離 < 80m 或店名包含匹配）
+      for (const localStore of state.schemaBList) {
+        const distM = haversineMeters(lat, lng, localStore.lat, localStore.lng);
+        const nameMatch = lowerName.includes(localStore.storeName.toLowerCase()) ||
+                          localStore.storeName.toLowerCase().includes(lowerName);
+        if ((distM <= 80 && nameMatch) || (localStore.storeName === storeName && distM <= 300)) {
+          return {
+            type: "B",
+            label: "方案B｜在地店家收錄菜單",
+            categories: localStore.categories
+          };
+        }
+      }
+
+      // 3. 尚未收錄
+      return {
+        type: "NONE",
+        label: "OSM 店家基本資料（尚未收錄菜單）",
+        categories: []
+      };
+    }
+
+    // =========================================================================
+    // 6. 渲染列表與地圖標記
+    // =========================================================================
+    function updateMapCenterAndCircle(lat, lng, radiusM) {
+      if (!map) return;
+      if (centerMarker) map.removeLayer(centerMarker);
+      if (radiusCircle) map.removeLayer(radiusCircle);
+
+      const userIcon = L.divIcon({
+        className: 'user-center-icon',
+        html: `<div class="user-pulse"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+
+      centerMarker = L.marker([lat, lng], { icon: userIcon })
+        .addTo(map)
+        .bindPopup(`<div class="text-xs font-bold">📍 搜尋中心：${state.centerName}</div>`);
+
+      radiusCircle = L.circle([lat, lng], {
+        radius: radiusM,
+        color: '#167e4f',
+        fillColor: '#1f9d63',
+        fillOpacity: 0.08,
+        weight: 1.5,
+        dashArray: '5, 5'
+      }).addTo(map);
+
+      map.fitBounds(radiusCircle.getBounds(), { padding: [25, 25] });
+    }
+
+    function renderStoreListAndMap() {
+      const onlyWithMenu = document.getElementById('filter-has-menu').checked;
+      const filtered = state.stores.filter(s => !onlyWithMenu || s.menu.type !== "NONE");
+
+      document.getElementById('store-count-badge').textContent = filtered.length;
+      document.getElementById('mobile-store-count').textContent = filtered.length;
+
+      const container = document.getElementById('store-list-container');
+      markersLayer.clearLayers();
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 px-4 text-slate-400">
+            <div class="text-3xl mb-2">🧋</div>
+            <p class="text-sm font-bold text-slate-600">此條件下找不到飲料店</p>
+            <p class="text-xs mt-1">試著把上方「搜尋半徑」拉大，或取消勾選「只顯示已收錄菜單」。</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(store => {
+        const isSelected = state.selectedStore && state.selectedStore.osmId === store.osmId;
+        let badgeHtml = '';
+        if (store.menu.type === 'A') {
+          badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-tea-100 text-tea-800">方案A 連鎖庫</span>`;
+        } else if (store.menu.type === 'B') {
+          badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">方案B 在地庫</span>`;
+        } else {
+          badgeHtml = `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-500">待補充菜單</span>`;
+        }
+
+        const phoneDisplay = store.phone
+          ? `<span class="text-slate-700 font-semibold"><i class="fa-solid fa-phone text-tea-600 text-[10px] mr-1"></i>${store.phone}</span>`
+          : `<span class="text-slate-400"><i class="fa-solid fa-phone-slash text-[10px] mr-1"></i>OSM 未登錄電話</span>`;
+
+        return `
+          <div onclick="openStoreDrawer('${store.osmId}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${isSelected ? 'bg-tea-50/80 border-tea-500 ring-2 ring-tea-500/20 shadow-sm' : 'bg-white border-slate-200 hover:border-tea-400 hover:shadow-sm'}">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">${store.name}</h3>
+              <span class="text-xs font-black text-tea-700 bg-tea-50 px-2 py-1 rounded-lg border border-tea-100 shrink-0">${store.distanceKm} km</span>
+            </div>
+
+            <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+              ${badgeHtml}
+              <span class="text-xs">${phoneDisplay}</span>
+            </div>
+
+            <p class="text-xs text-slate-500 mt-1.5 truncate"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${store.address}</p>
+          </div>
+        `;
+      }).join('');
+
+      // 渲染地圖上的飲料店標記
+      filtered.forEach(store => {
+        const isSelected = state.selectedStore && state.selectedStore.osmId === store.osmId;
+        let bgColor = '#64748b'; // 灰色：尚未收錄
+        if (store.menu.type === 'A') bgColor = '#167e4f'; // 綠色：方案A
+        if (store.menu.type === 'B') bgColor = '#f59e0b'; // 琥珀色：方案B
+
+        const pinIcon = L.divIcon({
+          className: 'custom-drink-marker',
+          html: `<div class="drink-pin ${isSelected ? 'selected' : ''}" style="width: 32px; height: 32px; background-color: ${bgColor};">
+                  <i class="fa-solid fa-mug-saucer text-xs"></i>
+                 </div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+
+        const marker = L.marker([store.lat, store.lng], { icon: pinIcon })
+          .addTo(markersLayer)
+          .bindTooltip(`<b>${store.name}</b> (${store.distanceKm} km)`, { direction: 'top', offset: [0, -14] });
+
+        marker.on('click', () => openStoreDrawer(store.osmId));
+      });
+    }
+
+    // =========================================================================
+    // 7. 右側菜單抽屜互動邏輯
+    // =========================================================================
+    function openStoreDrawer(osmId) {
+      const store = state.stores.find(s => s.osmId === osmId);
+      if (!store) return;
+
+      state.selectedStore = store;
+      renderStoreListAndMap();
+
+      // 地圖平滑移動至該店
+      if (map) {
+        map.panTo([store.lat, store.lng]);
+      }
+
+      document.getElementById('drawer-source-tag').innerHTML = `<i class="fa-solid fa-tag"></i> ${store.menu.label}`;
+      document.getElementById('drawer-title').textContent = store.name;
+      document.getElementById('drawer-address').textContent = store.address;
+      document.getElementById('drawer-dist').textContent = `${store.distanceKm} km`;
+      document.getElementById('drawer-hours').textContent = store.hours ? `營業時間：${store.hours}` : "營業時間：OSM 未登錄";
+
+      // 電話操作列（有真實電話顯示一鍵撥號；無電話提供一鍵 Google 搜尋該店電話）
+      const phoneActions = document.getElementById('drawer-phone-actions');
+      if (store.phone) {
+        const cleanTel = store.phone.replace(/[^0-9+]/g, '');
+        phoneActions.innerHTML = `
+          <a href="tel:${cleanTel}" class="flex-1 py-2 px-3 rounded-xl bg-white text-tea-800 hover:bg-tea-50 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition">
+            <i class="fa-solid fa-phone-volume text-tea-600"></i>
+            <span>撥打訂購：${store.phone}</span>
+          </a>
+          <button onclick="copyText('${store.phone}', '已複製電話號碼：${store.phone}')" class="py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20">
+            複製號碼
+          </button>
+        `;
+      } else {
+        const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(store.name + " 電話 菜單")}`;
+        phoneActions.innerHTML = `
+          <div class="flex-1 text-xs text-tea-100">OSM 資料庫尚未登錄此分店電話</div>
+          <a href="${googleSearchUrl}" target="_blank" rel="noopener noreferrer" class="py-2 px-3.5 rounded-xl bg-white text-tea-800 hover:bg-tea-50 font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
+            <i class="fa-brands fa-google text-tea-600"></i>
+            <span>Google 查電話與評論</span>
+          </a>
+        `;
+      }
+
+      document.getElementById('menu-filter-input').value = '';
+      renderDrawerMenuContent();
+
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      const drawer = document.getElementById('menu-drawer');
+      drawer.classList.remove('drawer-closed');
+      drawer.classList.add('drawer-open');
+    }
+
+    function closeMenuDrawer() {
+      const drawer = document.getElementById('menu-drawer');
+      drawer.classList.remove('drawer-open');
+      drawer.classList.add('drawer-closed');
+      setTimeout(() => {
+        document.getElementById('drawer-backdrop').classList.add('hidden');
+      }, 280);
+    }
+
+    function renderDrawerMenuContent() {
+      if (!state.selectedStore) return;
+      const body = document.getElementById('drawer-menu-body');
+      const keyword = document.getElementById('menu-filter-input').value.trim().toLowerCase();
+      const categories = state.selectedStore.menu.categories || [];
+
+      if (categories.length === 0) {
+        body.innerHTML = `
+          <div class="text-center py-12 px-4 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+            <div class="text-3xl mb-2">📋</div>
+            <h4 class="font-bold text-slate-700 text-sm">此店家尚未收錄菜單品項</h4>
+            <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+              這家店可能是獨立特色手搖飲或新品牌。你可以點擊右上角「編輯/收錄菜單」，將菜單存入你的方案 B 資料庫！
+            </p>
+            <button onclick="openEditStoreMenuModal()" class="mt-4 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition">
+              ➕ 立即為此店建立菜單（方案 B）
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      let html = '';
+      categories.forEach(cat => {
+        const matched = cat.items.filter(i =>
+          i.name.toLowerCase().includes(keyword) || (i.note && i.note.toLowerCase().includes(keyword))
+        );
+        if (matched.length === 0) return;
+
+        html += `
+          <div>
+            <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100">
+              <h4 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
+                <span class="w-1.5 h-3.5 rounded-full bg-tea-500"></span>${cat.category}
+              </h4>
+              <div class="flex gap-4 text-[11px] font-bold text-slate-400 pr-2">
+                <span class="w-14 text-center">中杯 M</span>
+                <span class="w-14 text-center">大杯 L</span>
+              </div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${matched.map(item => `
+                <div class="py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 px-1.5 rounded-xl transition">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-bold text-slate-800 text-sm">${item.name}</div>
+                    ${item.note ? `<div class="text-[11px] text-slate-500 truncate">${item.note}</div>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${item.m != null
+                      ? `<button onclick="addDrinkToCart('${item.name}', 'M', ${item.m})" class="w-14 py-1.5 rounded-xl bg-slate-100 hover:bg-tea-600 hover:text-white text-slate-800 font-bold text-xs transition">+ $${item.m}</button>`
+                      : `<span class="w-14 text-center text-xs text-slate-300">—</span>`
+                    }
+                    ${item.l != null
+                      ? `<button onclick="addDrinkToCart('${item.name}', 'L', ${item.l})" class="w-14 py-1.5 rounded-xl bg-tea-50 hover:bg-tea-600 hover:text-white text-tea-800 border border-tea-200 font-bold text-xs transition">+ $${item.l}</button>`
+                      : `<span class="w-14 text-center text-xs text-slate-300">—</span>`
+                    }
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      });
+
+      body.innerHTML = html || `<div class="text-center py-10 text-xs text-slate-400">找不到符合「${keyword}」的飲品</div>`;
+    }
+
+    // =========================================================================
+    // 8. 方案 B：新增 / 編輯在地店家菜單與 JSON 匯入匯出
+    // =========================================================================
+    function openEditStoreMenuModal() {
+      if (!state.selectedStore) return;
+      document.getElementById('edit-modal-store-name').textContent = `收錄菜單：${state.selectedStore.name}`;
+      // 深拷貝現有分類作為編輯草稿
+      state.draftCategories = JSON.parse(JSON.stringify(state.selectedStore.menu.categories || []));
+      renderCustomDraftList();
+
+      const modal = document.getElementById('edit-menu-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditStoreMenuModal() {
+      const modal = document.getElementById('edit-menu-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function addCustomMenuItemToDraft() {
+      const catName = document.getElementById('new-item-cat').value.trim() || "招牌推薦";
+      const itemName = document.getElementById('new-item-name').value.trim();
+      const priceM = document.getElementById('new-item-m').value ? parseInt(document.getElementById('new-item-m').value, 10) : null;
+      const priceL = document.getElementById('new-item-l').value ? parseInt(document.getElementById('new-item-l').value, 10) : null;
+
+      if (!itemName) {
+        showToast("請輸入飲品名稱");
+        return;
+      }
+      if (priceM === null && priceL === null) {
+        showToast("請至少填寫中杯或大杯價格");
+        return;
+      }
+
+      let catObj = state.draftCategories.find(c => c.category === catName);
+      if (!catObj) {
+        catObj = { category: catName, items: [] };
+        state.draftCategories.push(catObj);
+      }
+      catObj.items.push({ name: itemName, m: priceM, l: priceL, note: "" });
+
+      document.getElementById('new-item-name').value = '';
+      document.getElementById('new-item-m').value = '';
+      document.getElementById('new-item-l').value = '';
+      renderCustomDraftList();
+    }
+
+    function removeDraftItem(catIdx, itemIdx) {
+      state.draftCategories[catIdx].items.splice(itemIdx, 1);
+      if (state.draftCategories[catIdx].items.length === 0) {
+        state.draftCategories.splice(catIdx, 1);
+      }
+      renderCustomDraftList();
+    }
+
+    function renderCustomDraftList() {
+      const container = document.getElementById('custom-draft-list');
+      if (state.draftCategories.length === 0) {
+        container.innerHTML = `<div class="text-center py-4 text-xs text-slate-400">尚未加入任何品項，請從上方表單新增</div>`;
+        return;
+      }
+      container.innerHTML = state.draftCategories.map((cat, cIdx) => `
+        <div class="mb-2">
+          <div class="font-bold text-tea-700 text-xs mb-1">【${cat.category}】</div>
+          ${cat.items.map((it, iIdx) => `
+            <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs mb-1">
+              <span>${it.name}（M:${it.m ?? '-'} / L:${it.l ?? '-'}）</span>
+              <button onclick="removeDraftItem(${cIdx}, ${iIdx})" class="text-red-500 hover:text-red-700 font-bold px-1">刪除</button>
+            </div>
+          `).join('')}
+        </div>
+      `).join('');
+    }
+
+    function saveCustomMenuToStorage() {
+      if (!state.selectedStore) return;
+      const store = state.selectedStore;
+      const list = [...state.schemaBList];
+
+      // 移除舊的同店資料後寫入新資料
+      const filtered = list.filter(item =>
+        !(item.storeName === store.name && haversineMeters(store.lat, store.lng, item.lat, item.lng) < 150)
+      );
+
+      if (state.draftCategories.length > 0) {
+        filtered.push({
+          storeName: store.name,
+          lat: store.lat,
+          lng: store.lng,
+          categories: state.draftCategories
+        });
+      }
+
+      saveSchemaBStoreList(filtered);
+
+      // 重新匹配目前畫面上的店家菜單
+      state.stores = state.stores.map(s => ({
+        ...s,
+        menu: matchMenuAB(s.name, s.address, s.lat, s.lng)
+      }));
+      state.selectedStore = state.stores.find(s => s.osmId === store.osmId);
+
+      closeEditStoreMenuModal();
+      renderStoreListAndMap();
+      openStoreDrawer(store.osmId);
+      showToast("✅ 已成功儲存至方案 B 在地菜單庫！");
+    }
+
+    // 管理方案 B 總覽彈窗
+    function openSchemaBModal() {
+      const listEl = document.getElementById('schema-b-store-list');
+      listEl.innerHTML = state.schemaBList.map((s, idx) => {
+        const itemCount = s.categories.reduce((acc, c) => acc + c.items.length, 0);
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="font-bold text-slate-800">${s.storeName}</div>
+              <div class="text-[11px] text-slate-500">座標 (${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}) · 共 ${itemCount} 項飲品</div>
+            </div>
+            <button onclick="deleteSchemaBStore(${idx})" class="text-xs text-red-600 hover:underline font-semibold">移除</button>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('schema-b-json-textarea').value = JSON.stringify(state.schemaBList, null, 2);
+      const modal = document.getElementById('schema-b-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSchemaBModal() {
+      const modal = document.getElementById('schema-b-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function deleteSchemaBStore(idx) {
+      const list = [...state.schemaBList];
+      list.splice(idx, 1);
+      saveSchemaBStoreList(list);
+      openSchemaBModal();
+      showToast("已移除該筆在地菜單");
+    }
+
+    function exportSchemaBJson() {
+      const text = JSON.stringify(state.schemaBList, null, 2);
+      copyText(text, "已複製全部方案 B 菜單 JSON！");
+    }
+
+    function importSchemaBJson() {
+      try {
+        const raw = document.getElementById('schema-b-json-textarea').value.trim();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) throw new Error("格式必須為 JSON 陣列 [...]");
+        saveSchemaBStoreList(parsed);
+        openSchemaBModal();
+        showToast("✅ 匯入成功！重新搜尋即可套用新菜單");
+      } catch (e) {
+        showToast("❌ JSON 格式錯誤：" + e.message);
+      }
+    }
+
+    // =========================================================================
+    // 9. 團購試算小工具（含甜度冰塊與一鍵複製）
+    // =========================================================================
+    function addDrinkToCart(drinkName, size, price) {
+      const storeName = state.selectedStore ? state.selectedStore.name : "飲料店";
+      state.cart.push({
+        id: Date.now() + Math.random(),
+        storeName,
+        drinkName,
+        size,
+        price,
+        sugarIce: "微糖微冰"
+      });
+      updateCartCounters();
+      showToast(`已加入「${drinkName} (${size})」$${price}`);
+    }
+
+    function updateCartCounters() {
+      const count = state.cart.length;
+      const total = state.cart.reduce((sum, i) => sum + i.price, 0);
+
+      document.getElementById('desktop-cart-count').textContent = count;
+      const mobileBadge = document.getElementById('mobile-cart-badge');
+      mobileBadge.textContent = count;
+      mobileBadge.classList.toggle('hidden', count === 0);
+
+      document.getElementById('drawer-cart-cups').textContent = count;
+      document.getElementById('drawer-cart-price').textContent = `$${total}`;
+      document.getElementById('modal-cart-cups').textContent = count;
+      document.getElementById('modal-cart-total').textContent = total;
+    }
+
+    function openCartModal() {
+      const listEl = document.getElementById('cart-modal-list');
+      if (state.cart.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">目前試算單是空的，打開任一飲料店點擊價格即可加入！</div>`;
+      } else {
+        listEl.innerHTML = state.cart.map((item, idx) => `
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="text-[10px] font-bold text-tea-600">${item.storeName}</div>
+              <div class="font-bold text-slate-800 text-xs sm:text-sm">${item.drinkName} (${item.size}) · $${item.price}</div>
+              <select onchange="state.cart[${idx}].sugarIce = this.value" class="mt-1 text-[11px] bg-white border border-slate-200 rounded-lg px-2 py-0.5 text-slate-600">
+                <option value="微糖微冰" ${item.sugarIce==='微糖微冰'?'selected':''}>微糖微冰</option>
+                <option value="無糖微冰" ${item.sugarIce==='無糖微冰'?'selected':''}>無糖微冰</option>
+                <option value="無糖去冰" ${item.sugarIce==='無糖去冰'?'selected':''}>無糖去冰</option>
+                <option value="半糖少冰" ${item.sugarIce==='半糖少冰'?'selected':''}>半糖少冰</option>
+                <option value="正常甜冰" ${item.sugarIce==='正常甜冰'?'selected':''}>正常甜冰</option>
+              </select>
+            </div>
+            <button onclick="removeCartItem(${idx})" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-red-500 hover:bg-red-50 text-xs font-bold">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        `).join('');
+      }
+      updateCartCounters();
+      const modal = document.getElementById('cart-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCartModal() {
+      const modal = document.getElementById('cart-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function removeCartItem(idx) {
+      state.cart.splice(idx, 1);
+      openCartModal();
+    }
+
+    function clearCart() {
+      state.cart = [];
+      openCartModal();
+    }
+
+    function copyCartOrderText() {
+      if (state.cart.length === 0) {
+        showToast("試算單內尚無飲料");
+        return;
+      }
+      const total = state.cart.reduce((sum, i) => sum + i.price, 0);
+      let text = `🧋【手搖飲訂購明細】\n`;
+      state.cart.forEach((item, idx) => {
+        text += `${idx + 1}. [${item.storeName}] ${item.drinkName} (${item.size}/${item.sugarIce}) - $${item.price}\n`;
+      });
+      text += `------------------\n總計：${state.cart.length} 杯，共 $${total} 元`;
+      copyText(text, "✅ 已複製訂購明細，可直接貼到 LINE 群組！");
+    }
+
+    // =========================================================================
+    // 10. UI 輔助函式
+    // =========================================================================
+    function toggleMobileTab(tab) {
+      const listPanel = document.getElementById('panel-list');
+      const mapPanel = document.getElementById('panel-map');
+      const btnList = document.getElementById('tab-mobile-list');
+      const btnMap = document.getElementById('tab-mobile-map');
+
+      if (tab === 'list') {
+        listPanel.classList.remove('hidden');
+        mapPanel.classList.add('hidden');
+        btnList.className = 'flex-1 py-1.5 rounded-xl text-xs font-bold bg-tea-600 text-white transition';
+        btnMap.className = 'flex-1 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 transition';
+      } else {
+        listPanel.classList.add('hidden');
+        mapPanel.classList.remove('hidden');
+        btnMap.className = 'flex-1 py-1.5 rounded-xl text-xs font-bold bg-tea-600 text-white transition';
+        btnList.className = 'flex-1 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 transition';
+        setTimeout(() => map.invalidateSize(), 100);
+      }
+    }
+
+    function setLoadingState(isLoading, msg = "") {
+      document.getElementById('loading-indicator').classList.toggle('hidden', !isLoading);
+      if (msg) document.getElementById('loading-msg').textContent = msg;
+      if (isLoading) {
+        document.getElementById('error-box').classList.add('hidden');
+        document.getElementById('store-list-container').innerHTML = '';
+      }
+    }
+
+    function showErrorBox(msg) {
+      const box = document.getElementById('error-box');
+      document.getElementById('error-msg').textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function copyText(text, successMessage) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMessage);
+      } catch (e) {
+        showToast("複製失敗，請手動選取");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-semibold shadow-lg transition-all duration-300 opacity-0 translate-y-2';
+      el.textContent = msg;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+  </script>
+</body>
+</html>
