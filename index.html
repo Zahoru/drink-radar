@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v4.1</title>
+  <title>手搖飲雷達 v4.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -86,7 +86,7 @@
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.1</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.2</span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -330,7 +330,7 @@
           <input type="radio" name="engineChoice" value="HYBRID" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
             <div class="font-bold text-neutral-900">雙引擎（TomTom ＋ OSM 並行）</div>
-            <div class="text-neutral-500 mt-0.5">每次僅發 3 筆低負載品牌與茶飲查詢，並同步合併 OSM 完整門市。</div>
+            <div class="text-neutral-500 mt-0.5">單詞高召回查詢搭配高速索引 OSM，並自動合併電話與門牌。</div>
             <input id="tomtomKeyInput" type="password" placeholder="可貼入個人 TomTom API Key（留空用內建）"
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
@@ -575,7 +575,7 @@
     }
 
     // ==========================================
-    // 3. 穩健雙引擎查詢（3 組精簡 TomTom + 容錯重試 OSM）
+    // 3. 穩健雙引擎查詢（單詞高召回 TomTom + 精確索引高速 OSM）
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -608,21 +608,16 @@
       return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
     }
 
-    // 僅發 3 組高涵蓋查詢（間隔 380ms），遠低於 TomTom 5 QPS 限制且能撈出連鎖店電話
-    async function queryTomTomBalanced(lat, lng, radiusKm, apiKey) {
+    // 單詞查詢（避免長字串多詞 AND 排擠）
+    async function queryTomTomSingleWords(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
-      const queries = [
-        "手搖飲 茶飲 飲料",
-        "50嵐 得正 麻古 迷客夏 可不可 清心",
-        "一沐日 龜記 牧夏 八曜 五桐號 茶湯會 UG"
-      ];
-
+      const words = ["飲料", "茶飲", "手搖"];
       const collected = [];
       let lastStatus = 200;
 
-      for (let i = 0; i < queries.length; i++) {
-        const q = queries[i];
-        const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=80&countrySet=TW&language=zh-TW`;
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(w)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW`;
         try {
           const resp = await fetch(url);
           lastStatus = resp.status;
@@ -647,29 +642,29 @@
         } catch (_) {
           lastStatus = 0;
         }
-        if (i + 1 < queries.length) {
-          await new Promise(r => setTimeout(r, 380));
+        if (i + 1 < words.length) {
+          await new Promise(r => setTimeout(r, 320));
         }
       }
 
       return { items: collected, status: collected.length > 0 ? 200 : lastStatus };
     }
 
-    async function queryOsmOnce(lat, lng, radiusKm) {
+    // 精確索引查詢（不用 regex ~ 避免 Overpass 慢查詢逾時，且依序輪詢兩台主力伺服器不轟炸限流）
+    async function queryOsmStoresReliable(lat, lng, radiusKm) {
       const bb = getBoundingBox(lat, lng, radiusKm);
       const bboxStr = `${bb.south},${bb.west},${bb.north},${bb.east}`;
-      const ql = `[out:json][timeout:14];(node["shop"~"^(beverages|tea|coffee)$"](${bboxStr});node["amenity"="cafe"](${bboxStr});way["shop"~"^(beverages|tea)$"](${bboxStr}););out center;`;
+      const ql = `[out:json][timeout:18];(node["shop"="beverages"](${bboxStr});node["shop"="tea"](${bboxStr});node["amenity"="cafe"](${bboxStr}););out;`;
 
       const endpoints = [
         "https://overpass-api.de/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
         "https://overpass.private.coffee/api/interpreter"
       ];
 
-      const requests = endpoints.map(async (endpoint) => {
+      for (const endpoint of endpoints) {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 11000);
+        const timer = setTimeout(() => controller.abort(), 14000);
         try {
           const resp = await fetch(endpoint, {
             method: "POST",
@@ -678,38 +673,26 @@
             signal: controller.signal
           });
           clearTimeout(timer);
-          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          if (!resp.ok) continue;
           const data = await resp.json();
-          if (!data || !Array.isArray(data.elements)) throw new Error("Bad JSON");
-          return data.elements;
-        } catch (e) {
+          if (data && Array.isArray(data.elements)) {
+            return data.elements
+              .map(el => ({
+                id: "OSM_" + el.id,
+                sourceTag: "OSM",
+                name: (el.tags?.name || el.tags?.["name:zh"] || "").trim(),
+                lat: el.lat,
+                lng: el.lon,
+                phone: (el.tags?.phone || el.tags?.["contact:phone"] || el.tags?.["phone:mobile"] || "").trim(),
+                address: buildAddressFromTags(el.tags || {})
+              }))
+              .filter(item => isLikelyDrinkShop(item.name));
+          }
+        } catch (_) {
           clearTimeout(timer);
-          throw e;
         }
-      });
-
-      const elements = await Promise.any(requests);
-      return elements
-        .map(el => ({
-          id: "OSM_" + el.id,
-          sourceTag: "OSM",
-          name: (el.tags?.name || el.tags?.["name:zh"] || "").trim(),
-          lat: el.lat || el.center?.lat,
-          lng: el.lon || el.center?.lon,
-          phone: (el.tags?.phone || el.tags?.["contact:phone"] || el.tags?.["phone:mobile"] || "").trim(),
-          address: buildAddressFromTags(el.tags || {})
-        }))
-        .filter(item => isLikelyDrinkShop(item.name));
-    }
-
-    // 帶自動重試的 OSM 查詢，防止切換半徑時因瞬間伺服器限流回傳 0 筆
-    async function queryOsmStoresReliable(lat, lng, radiusKm) {
-      try {
-        const first = await queryOsmOnce(lat, lng, radiusKm);
-        if (first.length > 0) return first;
-      } catch (_) {}
-      await new Promise(r => setTimeout(r, 850));
-      return await queryOsmOnce(lat, lng, radiusKm);
+      }
+      return [];
     }
 
     async function queryGooglePlaces(lat, lng, radiusKm, apiKey) {
@@ -878,14 +861,13 @@
         if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
           document.getElementById('loadingMsg').innerText = "正在同步查詢 TomTom 與 OpenStreetMap...";
           const [ttRes, osmRes] = await Promise.allSettled([
-            queryTomTomBalanced(lat, lng, radiusKm, cfg.tomtomKey),
+            queryTomTomSingleWords(lat, lng, radiusKm, cfg.tomtomKey),
             queryOsmStoresReliable(lat, lng, radiusKm)
           ]);
           const ttData = ttRes.status === "fulfilled" ? ttRes.value : { items: [], status: 0 };
           const osmList = osmRes.status === "fulfilled" ? osmRes.value : [];
           osmCount = osmList.length;
 
-          // 若本次 OSM 剛好逾時為 0，但舊快取裡有同座標正常資料，直接沿用舊資料不洗白
           if (osmCount === 0 && ttData.items.length <= 2 && memoryCache[cacheKey]) {
             allStores = memoryCache[cacheKey].stores;
             document.getElementById('sourceDiagText').innerText = memoryCache[cacheKey].diag + " (快取)";
@@ -898,9 +880,7 @@
             throw new Error("目前圖資伺服器暫時忙碌，請點擊下方重新嘗試。");
           }
           rawList = mergeTomTomAndOsm(ttData.items, osmList);
-          diagLabel = ttData.items.length > 0
-            ? `TT ${ttData.items.length} + OSM ${osmList.length}`
-            : `OSM 備援 (${osmList.length})`;
+          diagLabel = `TT ${ttData.items.length} + OSM ${osmList.length}`;
         } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
           document.getElementById('loadingMsg').innerText = "正在透過 Google Places 搜尋...";
           rawList = await queryGooglePlaces(lat, lng, radiusKm, cfg.googleKey);
@@ -951,7 +931,6 @@
 
         allStores = parsed;
         document.getElementById('sourceDiagText').innerText = diagLabel;
-        // 只有當抓到完整資料（parsed >= 5 或 OSM 有成功回傳）才寫入快取，防止殘缺結果污染快取
         if (parsed.length >= 5 || osmCount > 0) {
           memoryCache[cacheKey] = { stores: parsed, diag: diagLabel };
         }
