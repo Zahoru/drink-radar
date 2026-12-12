@@ -104,15 +104,20 @@
           </div>
         </div>
 
-        <!-- 第二列：iOS 圓角搜尋列（預設 3 km，範圍 500m ~ 5 km） -->
+        <!-- 第二列：iOS 圓角搜尋列（含一鍵清除 ✕ 與 500m ~ 5 km 半徑選單） -->
         <div class="flex items-center gap-1.5">
           <div class="flex-1 flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 transition">
             <button onclick="useCurrentLocation()" title="使用目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
             <input id="addressInput" type="text" value="台中市西屯區科園一路" placeholder="搜尋地址、商圈或地標..."
+                   oninput="toggleClearAddressBtn()"
                    onkeydown="if(event.key==='Enter'){ this.blur(); searchByAddress(); }"
                    onblur="resetViewportScroll()"
                    class="flex-1 min-w-0 bg-transparent text-[13px] text-neutral-900 placeholder-neutral-400 focus:outline-none select-text" />
-            <button onclick="document.getElementById('addressInput').blur(); searchByAddress();" class="text-xs font-semibold text-emerald-700 pl-1.5 whitespace-nowrap">搜尋</button>
+            <button id="clearAddressBtn" type="button" onclick="clearAddressInput()" title="清除地址"
+                    class="w-4 h-4 rounded-full bg-neutral-400/80 active:bg-neutral-500 text-white text-[10px] flex items-center justify-center mr-1.5 shrink-0 transition">
+              ✕
+            </button>
+            <button onclick="document.getElementById('addressInput').blur(); searchByAddress();" class="text-xs font-semibold text-emerald-700 pl-1 whitespace-nowrap">搜尋</button>
           </div>
 
           <select id="radiusSelect" onchange="fetchNearbyDrinks(currentLat, currentLng, currentLabel)"
@@ -577,7 +582,7 @@
     }
 
     // ==========================================
-    // 3. 70+ 品牌高召回引擎（龜記/一沐日/牧夏獨立掃描 + 地址清洗）
+    // 3. 高召回飲料店引擎（5 組精簡批次防限流 + 完整召回）
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -592,7 +597,7 @@
       "萃", "烏龍", "青茶", "紅茶", "綠茶", "咖啡", "果汁", "冰沙", "豆花",
       "COCO", "UG", "SOMA", "BLIKE", "COMEBUY", "TEA TOP", "UNOCHA", "MOOCHA",
       "ATTEA", "MACHI", "SHISHENG", "十二韻", "那年那杯", "草笙", "牧夏",
-      "叮哥", "好了啦", "特好喝", "歇腳亭", "鹿角巷", "幸福堂", "翰林"
+      "龜記", "一沐日", "叮哥", "好了啦", "特好喝", "歇腳亭", "鹿角巷", "幸福堂", "翰林"
     ];
 
     function isKnownChainBrand(name) {
@@ -622,7 +627,7 @@
       const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW`;
       const resp = await fetch(url);
       if (resp.status === 429) {
-        await new Promise(r => setTimeout(r, 700));
+        await new Promise(r => setTimeout(r, 800));
         const retryResp = await fetch(url);
         if (retryResp.status === 429 || retryResp.status === 403) {
           tomtomQuotaExhausted = true;
@@ -644,24 +649,13 @@
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       if (tomtomQuotaExhausted) return [];
       const radiusM = Math.round(radiusKm * 1000);
-      // 龜記、一沐日、牧夏獨立查詢，其餘 70+ 品牌按熱門程度分組查詢（每批 2 個，間隔 420ms 防限流）
+      // 精簡為 5 組高涵蓋查詢，分 3 批（每批 2 個，間隔 450ms），避免過度消耗請求額度
       const queryTasks = [
         { q: "飲料", strict: null },
-        { q: "茶飲 手搖飲", strict: null },
-        { q: "龜記", strict: ["龜記", "Guiji"] },
-        { q: "一沐日", strict: ["一沐日", "ANICEHOLIDAY"] },
-        { q: "牧夏 moocha", strict: ["牧夏", "moocha"] },
-        { q: "50嵐 可不可", strict: ["50嵐", "五十嵐", "可不可"] },
-        { q: "得正 麻古 迷客夏", strict: ["得正", "麻古", "迷客夏"] },
-        { q: "UG 歇腳亭 烏弄 十二韻", strict: ["UG", "歇腳亭", "烏弄", "十二韻"] },
-        { q: "清心福全 八曜和茶 五桐號", strict: ["清心", "八曜", "五桐號"] },
-        { q: "茶湯會 大茗 TEA TOP 萬波", strict: ["茶湯會", "大茗", "TEA TOP", "萬波"] },
-        { q: "CoCo 大苑子 鶴茶樓 珍煮丹", strict: ["CoCo", "大苑子", "鶴茶樓", "珍煮丹"] },
-        { q: "先喝道 春陽茶事 老賴 喫茶小舖", strict: ["先喝道", "春陽", "老賴", "喫茶小舖"] },
-        { q: "康青龍 Mr. Wish 白巷子 水巷茶弄", strict: ["康青龍", "Mr. Wish", "白巷子", "水巷茶弄"] },
-        { q: "甲文青 三分春色 拾汣茶屋 有飲 十盛", strict: ["甲文青", "三分春色", "拾汣茶屋", "有飲", "十盛"] },
-        { q: "一手私藏 鹿角巷 幸福堂 叮哥", strict: ["一手私藏", "鹿角巷", "幸福堂", "叮哥"] },
-        { q: "鮮茶道 日出茶太 Comebuy 貢茶 茶之魔手", strict: ["鮮茶道", "日出茶太", "Comebuy", "貢茶", "茶之魔手"] }
+        { q: "手搖飲 茶飲", strict: null },
+        { q: "50嵐 得正 麻古 迷客夏 可不可", strict: ["50嵐", "五十嵐", "得正", "麻古", "迷客夏", "可不可"] },
+        { q: "一沐日 清心福全 龜記 牧夏", strict: ["一沐日", "清心", "龜記", "牧夏", "moocha"] },
+        { q: "八曜和茶 五桐號 茶湯會 大茗 UG", strict: ["八曜", "五桐號", "茶湯會", "大茗", "UG", "TEA TOP", "萬波", "珍煮丹", "烏弄"] }
       ];
 
       const allResults = [];
@@ -677,7 +671,7 @@
         );
         batchResponses.forEach(list => allResults.push(...list));
         if (i + batchSize < queryTasks.length && !tomtomQuotaExhausted) {
-          await new Promise(r => setTimeout(r, 420));
+          await new Promise(r => setTimeout(r, 450));
         }
       }
 
@@ -824,7 +818,7 @@
 
     async function enrichMissingStoreDetails(stores, apiKey) {
       if (tomtomQuotaExhausted || !apiKey) return;
-      const targets = stores.filter(s => (!s.phone || !s.address) && s.distance <= 3.0).slice(0, 4);
+      const targets = stores.filter(s => (!s.phone || !s.address) && s.distance <= 3.0).slice(0, 3);
       if (!targets.length) return;
 
       await Promise.all(
@@ -933,7 +927,7 @@
       try {
         let rawList = [];
         if (cfg.engine === "HYBRID" && cfg.tomtomKey && !tomtomQuotaExhausted) {
-          document.getElementById('loadingMsg').innerText = "正在掃描 70+ 連鎖與獨立飲料店...";
+          document.getElementById('loadingMsg').innerText = "正在搜尋附近連鎖與獨立飲料店...";
           const [ttRes, osmRes] = await Promise.allSettled([
             queryTomTomPlaces(lat, lng, radiusKm, cfg.tomtomKey),
             queryOsmStores(lat, lng, radiusKm)
@@ -1250,7 +1244,20 @@
       );
     }
 
-    // 地址自動清洗：移除郵遞區號、將「臺」轉為「台」、移除「XX里」，大幅提升龍井區新東里等完整地址解析成功率
+    function toggleClearAddressBtn() {
+      const input = document.getElementById('addressInput');
+      const btn = document.getElementById('clearAddressBtn');
+      if (!btn || !input) return;
+      btn.classList.toggle('hidden', input.value.length === 0);
+    }
+
+    function clearAddressInput() {
+      const input = document.getElementById('addressInput');
+      input.value = '';
+      toggleClearAddressBtn();
+      input.focus();
+    }
+
     function normalizeTaiwanAddress(raw) {
       return raw
         .replace(/^\d{3,6}\s*/, "")
@@ -1297,6 +1304,7 @@
 
     function quickSearch(lat, lng, label) {
       document.getElementById('addressInput').value = label;
+      toggleClearAddressBtn();
       fetchNearbyDrinks(lat, lng, label);
     }
 
@@ -1477,6 +1485,7 @@
 
     // 初始載入
     resetViewportScroll();
+    toggleClearAddressBtn();
     updateCartUI();
     fetchNearbyDrinks(currentLat, currentLng, currentLabel);
   </script>
