@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v3.7｜附近飲料店與團購點餐</title>
+  <title>手搖飲雷達 v3.8｜附近飲料店與團購點餐</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -80,7 +80,7 @@
 <body class="select-none">
   <div id="appShell">
 
-    <!-- Apple 質感毛玻璃頂部導覽列（鎖定於頂部不被 iOS 鍵盤推走） -->
+    <!-- Apple 質感毛玻璃頂部導覽列 -->
     <header class="ios-glass border-b border-black/[0.08] px-3.5 pt-2.5 pb-2 z-20 shrink-0">
       <div class="max-w-7xl mx-auto space-y-2">
         <!-- 第一列：極簡品牌標題 + 設定 + 訂購單 -->
@@ -88,7 +88,7 @@
           <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.7</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v3.8</span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -166,9 +166,8 @@
     <main class="flex-1 min-h-0 flex overflow-hidden relative">
       <!-- 左側列表區 -->
       <aside id="listPanel" class="w-full md:w-[400px] bg-[#F2F2F7] md:border-r md:border-black/[0.08] flex flex-col min-h-0 z-10">
-        <!-- 狀態列：顯示搜尋中心與門市數量 -->
         <div class="px-4 py-1.5 flex justify-between items-center gap-2 text-[11px] text-neutral-500 shrink-0">
-          <span id="statusText" class="truncate">台中市西屯區科園一路・3 km</span>
+          <span id="statusText" class="truncate">台中市西屯區科園一路・半徑 3 km</span>
           <span id="countBadge" class="font-semibold text-neutral-600 shrink-0">0 間門市</span>
         </div>
 
@@ -191,7 +190,6 @@
       <!-- 右側地圖區 -->
       <section id="mapPanel" class="hidden md:block flex-1 min-h-0 relative">
         <div id="map"></div>
-        <!-- 地圖右上角「重新框住定位範圍」懸浮鈕 -->
         <button onclick="fitMapToSearchScope()" title="重新對齊搜尋範圍圓圈"
                 class="absolute top-3 right-3 z-[400] ios-glass px-3 py-1.5 rounded-xl border border-black/10 shadow-md text-xs font-bold text-neutral-800 active:scale-95 transition">
           🎯 對齊範圍圈
@@ -200,7 +198,7 @@
     </main>
   </div>
 
-  <!-- Apple 質感全高菜單抽屜（關閉時加上 hidden，避免 iOS 視窗偏移） -->
+  <!-- Apple 質感全高菜單抽屜 -->
   <div id="menuDrawer" class="hidden fixed inset-0 md:inset-y-0 md:left-auto md:w-full md:max-w-[440px] bg-[#F2F2F7] shadow-2xl transform translate-x-full transition-transform duration-300 ease-out z-30 flex flex-col">
     <div class="ios-glass border-b border-black/[0.08] px-4 pt-3.5 pb-3 shrink-0">
       <div class="flex justify-between items-start gap-2">
@@ -412,7 +410,6 @@
       });
     }
 
-    // 清除舊版殘留的本機計數器快取
     localStorage.removeItem("tomtom_usage_stats");
 
     // ==========================================
@@ -482,7 +479,7 @@
     }
 
     // ==========================================
-    // 2. 狀態與地圖初始化（精準框選搜尋範圍圓圈）
+    // 2. 狀態與地圖初始化
     // ==========================================
     let currentLat = 24.1818;
     let currentLng = 120.6168;
@@ -550,7 +547,7 @@
       for (const [brandKey, cfg] of Object.entries(BRAND_CATALOG)) {
         if (cfg.aliases.some(a => lower.includes(a.toLowerCase()))) return brandKey;
       }
-      const cleaned = storeName.split(/[#(（\-－\s]/)[0].trim();
+      const cleaned = storeName.split(/[#(（\-－｜|\s]/)[0].trim();
       return cleaned || storeName;
     }
 
@@ -579,30 +576,52 @@
     }
 
     // ==========================================
-    // 3. 嚴格品牌白名單 + TomTom / OSM 雙引擎與超額自動降級
+    // 3. 高召回飲料店識別引擎（不誤殺「可不可熟成茶行」、完整撈出 UG/烏弄/十二韻/草笙屯間等）
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
       "加油站", "停車場", "銀行", "診所", "藥局", "醫院", "小魚乾", "麵線", "烤玉米",
-      "茶餐廳", "茶葉行", "茶行", "便當", "火鍋", "牛肉麵", "早餐", "佛堂", "基金會",
-      "日照", "宮", "寺", "廟", "協會", "學校", "幼兒園", "補習班", "美容", "美髮",
-      "機車", "汽車", "五金", "水電", "書局", "超市", "全聯", "家樂福"
+      "茶餐廳", "茶葉行", "便當", "火鍋", "牛肉麵", "早餐", "佛堂", "基金會",
+      "日照", "宮廟", "土地公", "媽祖廟", "協會", "學校", "幼兒園", "補習班",
+      "美容", "美髮", "機車", "汽車", "五金", "水電", "書局", "超市", "全聯", "家樂福"
     ];
+
+    // 飲料特徵字根（符合任一字根或命中 48 大品牌即判定為有效飲品店）
+    const DRINK_POSITIVE_KEYWORDS = [
+      "茶", "飲", "奶", "波霸", "珍珠", "仙草", "冬瓜", "拿鐵", "那堤", "歐蕾",
+      "萃", "烏龍", "青茶", "紅茶", "綠茶", "咖啡", "果汁", "冰沙", "豆花",
+      "COCO", "UG", "SOMA", "BLIKE", "COMEBUY", "TEA TOP", "UNOCHA", "MOOCHA",
+      "十二韻", "那年那杯", "草笙", "牧夏"
+    ];
+
+    function isKnownChainBrand(name) {
+      const lower = name.toLowerCase();
+      return Object.values(BRAND_CATALOG).some(cfg =>
+        cfg.aliases.some(alias => lower.includes(alias.toLowerCase()))
+      );
+    }
 
     function isLikelyDrinkShop(name, strictBrands = null) {
       if (!name) return false;
       if (NON_DRINK_BLACKLIST.some(ex => name.includes(ex))) return false;
+
+      // 若是指定品牌查詢，需符合指定品牌清單 OR 命中 48 大知名連鎖品牌
       if (Array.isArray(strictBrands) && strictBrands.length > 0) {
         const lower = name.toLowerCase();
-        return strictBrands.some(b => lower.includes(b.toLowerCase()));
+        const hitStrict = strictBrands.some(b => lower.includes(b.toLowerCase()));
+        return hitStrict || isKnownChainBrand(name);
       }
-      return true;
+
+      // 通用關鍵字查詢（飲料 / 茶飲 / 手搖飲）：只要屬於已知品牌或含飲料特徵字根即保留
+      if (isKnownChainBrand(name)) return true;
+      const upper = name.toUpperCase();
+      return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
     }
 
-    async function fetchTomTomSingleQuery(q, lat, lng, radiusM, apiKey, useCategoryFilter = true) {
+    async function fetchTomTomSingleQuery(q, lat, lng, radiusM, apiKey) {
       if (tomtomQuotaExhausted) return [];
-      const catParam = useCategoryFilter ? "&categorySet=7315,9376" : "";
-      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW${catParam}`;
+      // 移除限制過嚴的 categorySet，改由高召回查詢 + isLikelyDrinkShop 精準篩選
+      const url = `https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=60&countrySet=TW&language=zh-TW`;
       const resp = await fetch(url);
       if (resp.status === 429) {
         await new Promise(r => setTimeout(r, 700));
@@ -627,15 +646,20 @@
     async function queryTomTomPlaces(lat, lng, radiusKm, apiKey) {
       if (tomtomQuotaExhausted) return [];
       const radiusM = Math.round(radiusKm * 1000);
+      // 12 組高涵蓋查詢（含通用飲料/茶飲/仙草 + UG/烏弄/十二韻/50嵐/得正/可不可等），分 6 批（每批 2 個，間隔 420ms）
       const queryTasks = [
-        { q: "飲料", cat: true, strict: null },
-        { q: "手搖飲 茶飲", cat: true, strict: null },
-        { q: "50嵐", cat: false, strict: ["50嵐", "五十嵐"] },
-        { q: "得正", cat: false, strict: ["得正"] },
-        { q: "麻古 迷客夏", cat: false, strict: ["麻古", "迷客夏"] },
-        { q: "可不可 一沐日", cat: false, strict: ["可不可", "一沐日"] },
-        { q: "清心福全 龜記", cat: false, strict: ["清心", "龜記"] },
-        { q: "八曜和茶 五桐號 茶湯會 大茗", cat: false, strict: ["八曜", "五桐號", "茶湯會", "大茗", "TEA TOP", "CoCo", "大苑子", "鶴茶樓", "老虎堂"] }
+        { q: "飲料", strict: null },
+        { q: "茶飲 手搖飲", strict: null },
+        { q: "紅茶 烏龍 仙草", strict: null },
+        { q: "50嵐 可不可", strict: ["50嵐", "五十嵐", "可不可"] },
+        { q: "得正 麻古 迷客夏", strict: ["得正", "麻古", "迷客夏"] },
+        { q: "UG 烏弄 十二韻", strict: ["UG", "烏弄", "十二韻"] },
+        { q: "一沐日 清心福全 龜記", strict: ["一沐日", "清心", "龜記"] },
+        { q: "八曜和茶 五桐號 茶湯會", strict: ["八曜", "五桐號", "茶湯會"] },
+        { q: "大茗 TEA TOP 萬波", strict: ["大茗", "TEA TOP", "萬波"] },
+        { q: "CoCo 大苑子 鶴茶樓", strict: ["CoCo", "大苑子", "鶴茶樓"] },
+        { q: "珍煮丹 先喝道 春陽茶事", strict: ["珍煮丹", "先喝道", "春陽"] },
+        { q: "老賴 喫茶小舖 鮮茶道 貢茶", strict: ["老賴", "喫茶小舖", "鮮茶道", "貢茶", "Comebuy", "再睡5分鐘", "茶之魔手"] }
       ];
 
       const allResults = [];
@@ -645,13 +669,13 @@
         const batch = queryTasks.slice(i, i + batchSize);
         const batchResponses = await Promise.all(
           batch.map(async (task) => {
-            const raw = await fetchTomTomSingleQuery(task.q, lat, lng, radiusM, apiKey, task.cat);
+            const raw = await fetchTomTomSingleQuery(task.q, lat, lng, radiusM, apiKey);
             return raw.filter(r => isLikelyDrinkShop(r.poi?.name || "", task.strict));
           })
         );
         batchResponses.forEach(list => allResults.push(...list));
         if (i + batchSize < queryTasks.length && !tomtomQuotaExhausted) {
-          await new Promise(r => setTimeout(r, 450));
+          await new Promise(r => setTimeout(r, 420));
         }
       }
 
@@ -669,7 +693,7 @@
     async function queryOsmStores(lat, lng, radiusKm) {
       const bb = getBoundingBox(lat, lng, radiusKm);
       const bboxStr = `${bb.south},${bb.west},${bb.north},${bb.east}`;
-      const ql = `[out:json][timeout:15];(node["shop"="beverages"](${bboxStr});node["shop"="tea"](${bboxStr});node["amenity"="cafe"](${bboxStr});way["shop"="beverages"](${bboxStr}););out center;`;
+      const ql = `[out:json][timeout:15];(node["shop"="beverages"](${bboxStr});node["shop"="tea"](${bboxStr});node["shop"="coffee"](${bboxStr});node["amenity"="cafe"](${bboxStr});node["amenity"="fast_food"](${bboxStr});way["shop"="beverages"](${bboxStr}););out center;`;
 
       const endpoints = [
         "https://overpass-api.de/api/interpreter",
@@ -751,7 +775,7 @@
 
     function isSamePhysicalStore(a, b) {
       const distKm = haversineKm(a.lat, a.lng, b.lat, b.lng);
-      if (distKm > 0.28) return false;
+      if (distKm > 0.25) return false;
 
       const groupA = extractBrandGroup(a.name);
       const groupB = extractBrandGroup(b.name);
@@ -870,7 +894,6 @@
       document.getElementById('regionBadge').innerText = isNorth ? "北區定價" : "中南區定價";
       document.getElementById('statusText').innerText = `${label}・半徑 ${radiusKm} km`;
 
-      // 重建搜尋中心紅色定位點與搜尋半徑綠色圓圈
       if (centerMarker) map.removeLayer(centerMarker);
       if (radiusCircle) map.removeLayer(radiusCircle);
       const centerIcon = L.divIcon({
@@ -908,7 +931,7 @@
       try {
         let rawList = [];
         if (cfg.engine === "HYBRID" && cfg.tomtomKey && !tomtomQuotaExhausted) {
-          document.getElementById('loadingMsg').innerText = "正在搜尋附近飲料店與電話...";
+          document.getElementById('loadingMsg').innerText = "正在全面掃描附近連鎖與獨立飲料店...";
           const [ttRes, osmRes] = await Promise.allSettled([
             queryTomTomPlaces(lat, lng, radiusKm, cfg.tomtomKey),
             queryOsmStores(lat, lng, radiusKm)
