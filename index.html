@@ -7,12 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="手搖飲雷達" />
   <meta name="theme-color" content="#059669" />
-  <title>手搖飲雷達 v4.8</title>
-  <!-- 預設 SVG Favicon（瀏覽器分頁小圖示） -->
+  <title>手搖飲雷達 v4.9</title>
   <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%23047857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M58 14 L52 32' stroke='%23fef08a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M33 34 L67 34 L62 82 C61.5 85 59 87 56 87 L44 87 C41 87 38.5 85 38 82 Z' fill='%23ffffff'/%3E%3Cpath d='M36 52 L64 52 L61 81 C60.7 83.5 58.8 85 56.3 85 L43.7 85 C41.2 85 39.3 83.5 39 81 Z' fill='%23d97706' opacity='0.88'/%3E%3Crect x='29' y='30' width='42' height='6' rx='3' fill='%23ecfdf5'/%3E%3Ccircle cx='44' cy='76' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='53' cy='78' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='49' cy='70' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='57' cy='71' r='3.5' fill='%231c1917'/%3E%3C/svg%3E" />
   <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
   <script>
-    // 自動繪製高解析 180x180 PNG 供 iPhone「加入主畫面」使用
     (function generateAppIcons() {
       try {
         const size = 180;
@@ -21,14 +19,12 @@
         canvas.height = size;
         const ctx = canvas.getContext('2d');
 
-        // 翡翠綠漸層背景
         const grad = ctx.createLinearGradient(0, 0, size, size);
         grad.addColorStop(0, '#10B981');
         grad.addColorStop(1, '#047857');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, size, size);
 
-        // 粗吸管
         ctx.strokeStyle = '#FDE047';
         ctx.lineWidth = 10;
         ctx.lineCap = 'round';
@@ -37,7 +33,6 @@
         ctx.lineTo(94, 62);
         ctx.stroke();
 
-        // 杯身
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
         ctx.moveTo(58, 62);
@@ -49,7 +44,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // 奶茶茶湯
         ctx.fillStyle = '#D97706';
         ctx.beginPath();
         ctx.moveTo(63, 94);
@@ -61,13 +55,11 @@
         ctx.closePath();
         ctx.fill();
 
-        // 封膜杯蓋
         ctx.fillStyle = '#ECFDF5';
         ctx.beginPath();
         ctx.roundRect(52, 54, 76, 11, 5.5);
         ctx.fill();
 
-        // 黑糖波霸珍珠
         ctx.fillStyle = '#1C1917';
         const pearls = [[78, 138], [92, 140], [103, 136], [85, 127], [98, 126]];
         pearls.forEach(([px, py]) => {
@@ -174,9 +166,8 @@
     <!-- 頂部毛玻璃導覽列 -->
     <header class="ios-glass border-b border-black/[0.08] px-3.5 pt-2.5 pb-2 z-20 shrink-0">
       <div class="max-w-7xl mx-auto space-y-2">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <!-- 品牌專屬 SVG App Icon -->
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
             <div class="w-7 h-7 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-xs shrink-0">
               <svg class="w-4 h-4" viewBox="0 0 100 100" fill="none">
                 <path d="M58 12 L51 32" stroke="#FDE047" stroke-width="7" stroke-linecap="round"/>
@@ -188,38 +179,38 @@
                 <circle cx="50" cy="69" r="4" fill="#1C1917"/>
               </svg>
             </div>
-            <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.8</span>
+            <h1 class="font-bold text-[16px] tracking-tight text-neutral-900 whitespace-nowrap">手搖飲雷達</h1>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v4.9</span>
           </div>
 
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 shrink-0">
             <button onclick="openAddStoreModal()" title="手動新增圖資未收錄的飲料店"
-                    class="px-2.5 py-1.5 rounded-full bg-black/[0.05] active:bg-black/[0.1] text-neutral-700 text-xs font-semibold transition">
-              ➕ 新增門市
+                    class="px-2.5 py-1.5 rounded-full bg-black/[0.05] active:bg-black/[0.1] text-neutral-700 text-xs font-semibold whitespace-nowrap transition">
+              ➕ 新增
             </button>
             <button onclick="openApiConfigModal()" title="圖資與系統設定"
                     class="w-8 h-8 rounded-full bg-black/[0.05] active:bg-black/[0.1] flex items-center justify-center text-neutral-600 text-sm transition">
               ⚙️
             </button>
             <button onclick="openCartModal()"
-                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 active:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition">
+                    class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-600 active:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap transition">
               <span>訂購單</span>
               <span id="topCartCount" class="bg-white text-emerald-700 px-1.5 py-0.2 rounded-full text-[11px] font-bold">0</span>
             </button>
           </div>
         </div>
 
-        <!-- 搜尋列（含一鍵清除 ✕ 與半徑選單） -->
+        <!-- 搜尋列（開啟自動 GPS 定位並填入目前地址） -->
         <div class="flex items-center gap-1.5">
           <div class="flex-1 flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 transition">
-            <button onclick="useCurrentLocation()" title="使用目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
-            <input id="addressInput" type="text" value="台中市西屯區科園一路" placeholder="搜尋地址、商圈或地標..."
+            <button onclick="useCurrentLocation(false)" title="重新定位目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
+            <input id="addressInput" type="text" value="" placeholder="正在取得目前 GPS 位置..."
                    oninput="toggleClearAddressBtn()"
                    onkeydown="if(event.key==='Enter'){ this.blur(); searchByAddress(); }"
                    onblur="resetViewportScroll()"
                    class="flex-1 min-w-0 bg-transparent text-[13px] text-neutral-900 placeholder-neutral-400 focus:outline-none select-text" />
             <button id="clearAddressBtn" type="button" onclick="clearAddressInput()" title="清除地址"
-                    class="w-4 h-4 rounded-full bg-neutral-400/80 active:bg-neutral-500 text-white text-[10px] flex items-center justify-center mr-1.5 shrink-0 transition">
+                    class="hidden w-4 h-4 rounded-full bg-neutral-400/80 active:bg-neutral-500 text-white text-[10px] flex items-center justify-center mr-1.5 shrink-0 transition">
               ✕
             </button>
             <button onclick="document.getElementById('addressInput').blur(); searchByAddress();" class="text-xs font-semibold text-emerald-700 pl-1 whitespace-nowrap">搜尋</button>
@@ -254,7 +245,8 @@
 
           <span class="text-neutral-300">|</span>
 
-          <button onclick="quickSearch(24.1818, 120.6168, '台中市西屯區科園一路')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">中科科園一路</button>
+          <button onclick="useCurrentLocation(false)" class="px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full text-[11px] font-semibold text-emerald-800 whitespace-nowrap active:bg-emerald-100">📍 目前定位</button>
+          <button onclick="quickSearch(24.2098, 120.6186, '台中市西屯區科園一路')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">中科科園一路</button>
           <button onclick="quickSearch(24.1820, 120.5925, '台中東海商圈')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台中東海</button>
           <button onclick="quickSearch(24.1788, 120.6465, '台中逢甲夜市')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台中逢甲</button>
           <button onclick="quickSearch(25.0339, 121.5644, '台北信義商圈')" class="px-2.5 py-1 bg-white border border-black/[0.06] rounded-full text-[11px] text-neutral-600 whitespace-nowrap active:bg-neutral-100">台北信義</button>
@@ -277,7 +269,7 @@
     <main class="flex-1 min-h-0 flex overflow-hidden relative">
       <aside id="listPanel" class="w-full md:w-[400px] bg-[#F2F2F7] md:border-r md:border-black/[0.08] flex flex-col min-h-0 z-10">
         <div class="px-4 py-1.5 flex justify-between items-center gap-2 text-[11px] text-neutral-500 shrink-0">
-          <span id="statusText" class="truncate">台中市西屯區科園一路・3 km</span>
+          <span id="statusText" class="truncate">正在取得目前 GPS 位置...</span>
           <div class="flex items-center gap-2 shrink-0">
             <span id="sourceDiagText" class="text-[10px] font-medium text-emerald-700"></span>
             <button onclick="fetchNearbyDrinks(currentLat, currentLng, currentLabel, true)" title="強制重新向圖資抓最新資料" class="text-[10px] text-neutral-500 underline">重抓</button>
@@ -453,7 +445,7 @@
     </div>
   </div>
 
-  <!-- 系統與圖資設定彈窗（純免綁信用卡版本） -->
+  <!-- 系統與圖資設定彈窗 -->
   <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
       <div class="flex justify-between items-center">
@@ -554,7 +546,7 @@
     }
 
     // ==========================================
-    // 1. 品牌專屬 Icon 配色表（地圖圓形徽章與列表識別）
+    // 1. 品牌專屬 Icon 配色表
     // ==========================================
     const BRAND_ICON_STYLES = {
       "50嵐": { short: "50", bg: "#FACC15", text: "#1E3A8A" },
@@ -598,7 +590,12 @@
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
     const BRAND_CATALOG = window.FULL_BRAND_CATALOG || {};
-    const SESSION_CACHE_PREFIX = "drink_radar_cache_v48_";
+    const SESSION_CACHE_PREFIX = "drink_radar_cache_v49_";
+
+    // 正確的「台中市西屯區科園一路」中心點座標（僅在 GPS 未授權或逾時時作為備援）
+    const FALLBACK_LAT = 24.2098;
+    const FALLBACK_LNG = 120.6186;
+    const FALLBACK_LABEL = "台中市西屯區科園一路";
 
     function readSessionCache(key) {
       try {
@@ -685,9 +682,9 @@
     // ==========================================
     // 3. 狀態與地圖初始化
     // ==========================================
-    let currentLat = 24.1818;
-    let currentLng = 120.6168;
-    let currentLabel = "台中市西屯區科園一路";
+    let currentLat = FALLBACK_LAT;
+    let currentLng = FALLBACK_LNG;
+    let currentLabel = FALLBACK_LABEL;
     let allStores = [];
     let selectedStore = null;
     let cartStoreId = null;
@@ -1034,29 +1031,39 @@
       return result;
     }
 
+    async function reverseGeocodeCoords(lat, lng) {
+      const cacheKey = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+      if (addrCache[cacheKey]) return addrCache[cacheKey];
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`);
+        const data = await res.json();
+        const a = data.address || {};
+        const formatted = [
+          a.city || a.county,
+          a.suburb || a.town || a.district,
+          a.road,
+          a.house_number ? a.house_number + "號" : ""
+        ].filter(Boolean).join("");
+        if (formatted) {
+          addrCache[cacheKey] = formatted;
+          return formatted;
+        }
+      } catch (_) {}
+      return "";
+    }
+
     async function reverseGeocodeStore(storeId, silent = false) {
       const store = allStores.find(s => String(s.id) === String(storeId));
       if (!store) return;
-      const cacheKey = `${store.lat.toFixed(5)},${store.lng.toFixed(5)}`;
-      if (addrCache[cacheKey]) {
-        store.address = addrCache[cacheKey];
+      const formatted = await reverseGeocodeCoords(store.lat, store.lng);
+      if (formatted) {
+        store.address = formatted;
         renderStores();
-        if (selectedStore && String(selectedStore.id) === String(storeId)) document.getElementById('drawerAddress').innerText = store.address;
-        return;
-      }
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${store.lat}&lon=${store.lng}`);
-        const data = await res.json();
-        const a = data.address || {};
-        const formatted = [a.city || a.county, a.suburb || a.town || a.district, a.road, a.house_number ? a.house_number + "號" : ""].filter(Boolean).join("") || data.display_name || "";
-        if (formatted) {
-          addrCache[cacheKey] = formatted;
-          store.address = formatted;
-          renderStores();
-          if (selectedStore && String(selectedStore.id) === String(storeId)) document.getElementById('drawerAddress').innerText = formatted;
+        if (selectedStore && String(selectedStore.id) === String(storeId)) {
+          document.getElementById('drawerAddress').innerText = formatted;
         }
-      } catch (e) {
-        if (!silent) alert("地址反查忙碌，請稍後再試");
+      } else if (!silent) {
+        alert("地址反查忙碌，請稍後再試");
       }
     }
 
@@ -1498,13 +1505,53 @@
       }
     }
 
-    function useCurrentLocation() {
-      if (!navigator.geolocation) return alert("此瀏覽器不支援 GPS 定位");
-      document.getElementById('statusText').innerText = "正在定位目前位置...";
+    // 自動取得目前 GPS 位置並反查實際街道地址（isAutoBoot=true 時若未授權則靜默退回中科科園一路）
+    function useCurrentLocation(isAutoBoot = false) {
+      if (!navigator.geolocation) {
+        if (isAutoBoot) {
+          document.getElementById('addressInput').value = FALLBACK_LABEL;
+          toggleClearAddressBtn();
+          fetchNearbyDrinks(FALLBACK_LAT, FALLBACK_LNG, FALLBACK_LABEL);
+        } else {
+          alert("此瀏覽器不支援 GPS 定位");
+        }
+        return;
+      }
+
+      document.getElementById('statusText').innerText = "正在定位目前 GPS 位置...";
       navigator.geolocation.getCurrentPosition(
-        pos => fetchNearbyDrinks(pos.coords.latitude, pos.coords.longitude, "目前位置"),
-        err => alert("無法取得 GPS 定位（請確認 Safari 已允許位置權限）"),
-        { enableHighAccuracy: true, timeout: 8000 }
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          document.getElementById('addressInput').value = "目前位置（解析地址中...）";
+          toggleClearAddressBtn();
+          fetchNearbyDrinks(lat, lng, "目前位置");
+
+          const resolvedAddr = await reverseGeocodeCoords(lat, lng);
+          if (resolvedAddr) {
+            currentLabel = resolvedAddr;
+            document.getElementById('addressInput').value = resolvedAddr;
+            toggleClearAddressBtn();
+            const radiusKm = parseFloat(document.getElementById('radiusSelect').value);
+            document.getElementById('statusText').innerText = `${resolvedAddr}・${radiusKm} km`;
+            if (centerMarker) {
+              centerMarker.setTooltipContent(`搜尋中心：${resolvedAddr}（半徑 ${radiusKm} km）`);
+            }
+          } else {
+            document.getElementById('addressInput').value = "目前 GPS 位置";
+            toggleClearAddressBtn();
+          }
+        },
+        (err) => {
+          if (isAutoBoot) {
+            document.getElementById('addressInput').value = FALLBACK_LABEL;
+            toggleClearAddressBtn();
+            fetchNearbyDrinks(FALLBACK_LAT, FALLBACK_LNG, FALLBACK_LABEL);
+          } else {
+            alert("無法取得 GPS 定位（請確認 Safari 已允許位置權限）");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 5500, maximumAge: 60000 }
       );
     }
 
@@ -1745,11 +1792,10 @@
       }
     }
 
-    // 初始載入
+    // 初始載入：優先使用目前 GPS 定位並反查實際街道地址
     resetViewportScroll();
-    toggleClearAddressBtn();
     updateCartUI();
-    fetchNearbyDrinks(currentLat, currentLng, currentLabel);
+    useCurrentLocation(true);
   </script>
 </body>
 </html>
