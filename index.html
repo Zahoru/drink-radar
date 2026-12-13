@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="手搖飲雷達" />
   <meta name="theme-color" content="#059669" />
-  <title>手搖飲雷達 v5.2</title>
+  <title>手搖飲雷達 v5.3</title>
   <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%23047857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M58 14 L52 32' stroke='%23fef08a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M33 34 L67 34 L62 82 C61.5 85 59 87 56 87 L44 87 C41 87 38.5 85 38 82 Z' fill='%23ffffff'/%3E%3Cpath d='M36 52 L64 52 L61 81 C60.7 83.5 58.8 85 56.3 85 L43.7 85 C41.2 85 39.3 83.5 39 81 Z' fill='%23d97706' opacity='0.88'/%3E%3Crect x='29' y='30' width='42' height='6' rx='3' fill='%23ecfdf5'/%3E%3Ccircle cx='44' cy='76' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='53' cy='78' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='49' cy='70' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='57' cy='71' r='3.5' fill='%231c1917'/%3E%3C/svg%3E" />
   <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
   <script>
@@ -180,7 +180,7 @@
               </svg>
             </div>
             <h1 class="font-bold text-[16px] tracking-tight text-neutral-900 whitespace-nowrap">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v5.2</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v5.3</span>
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
@@ -764,7 +764,7 @@
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
     const BRAND_CATALOG = Object.assign({}, COFFEE_CHAIN_CATALOG, window.FULL_BRAND_CATALOG || {});
-    const SESSION_CACHE_PREFIX = "drink_radar_cache_v52_";
+    const SESSION_CACHE_PREFIX = "drink_radar_cache_v53_";
 
     const FALLBACK_LAT = 24.2098;
     const FALLBACK_LNG = 120.6186;
@@ -862,6 +862,7 @@
     let selectedStore = null;
     let cartStoreId = null;
     let cart = [];
+    let activeSearchSeq = 0; // 請求序號防競態保護
     const addrCache = {};
 
     const map = L.map('map').setView([currentLat, currentLng], 14);
@@ -949,7 +950,7 @@
     }
 
     // ==========================================
-    // 4. TomTom + OSM 雙引擎（撈出冷門店 ＋ 連鎖咖啡店）
+    // 4. TomTom + OSM 雙引擎（撈出冷門店 ＋ 連鎖咖啡店 ＋ 過期請求自動中止）
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -986,7 +987,7 @@
       return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
     }
 
-    async function queryTomTomSerial(lat, lng, radiusKm, apiKey) {
+    async function queryTomTomSerial(lat, lng, radiusKm, apiKey, seqId) {
       const radiusM = Math.round(radiusKm * 1000);
       const querySpecs = [
         {
@@ -1011,13 +1012,16 @@
       let hardBlocked = false;
 
       for (let i = 0; i < querySpecs.length; i++) {
-        if (hardBlocked) break;
+        // 若已有更新的搜尋請求發出，立刻中止過期查詢
+        if (hardBlocked || seqId !== activeSearchSeq) break;
         const { url, trusted } = querySpecs[i];
         let resp = null;
         try {
           resp = await fetch(url);
+          if (seqId !== activeSearchSeq) break;
           if (resp.status === 429) {
             await new Promise(r => setTimeout(r, 1200));
+            if (seqId !== activeSearchSeq) break;
             resp = await fetch(url);
           }
           if (resp.status === 429 || resp.status === 403) {
@@ -1043,7 +1047,7 @@
           }
         } catch (_) {}
 
-        if (i + 1 < querySpecs.length && !hardBlocked) {
+        if (i + 1 < querySpecs.length && !hardBlocked && seqId === activeSearchSeq) {
           await new Promise(r => setTimeout(r, 340));
         }
       }
@@ -1103,12 +1107,14 @@
         .filter(item => isLikelyDrinkShop(item.name, item.trusted));
     }
 
-    async function queryOsmStoresReliable(lat, lng, radiusKm) {
+    async function queryOsmStoresReliable(lat, lng, radiusKm, seqId) {
       try {
         const first = await runOsmRaceOnce(lat, lng, radiusKm);
-        if (first.length > 0) return first;
+        if (first.length > 0 || seqId !== activeSearchSeq) return first;
       } catch (_) {}
+      if (seqId !== activeSearchSeq) return [];
       await new Promise(r => setTimeout(r, 1000));
+      if (seqId !== activeSearchSeq) return [];
       try {
         return await runOsmRaceOnce(lat, lng, radiusKm);
       } catch (_) {
@@ -1260,6 +1266,7 @@
     }
 
     async function fetchNearbyDrinks(lat, lng, label, forceRefresh = false) {
+      const mySeq = ++activeSearchSeq; // 每次發起新搜尋遞增序號，作廢所有舊請求
       currentLat = lat;
       currentLng = lng;
       currentLabel = label;
@@ -1299,6 +1306,8 @@
       if (cached && Array.isArray(cached.stores) && cached.stores.length > 0) {
         allStores = injectCustomAddedStores(cached.stores, lat, lng, radiusKm, isNorth);
         document.getElementById('sourceDiagText').innerText = cached.diag;
+        document.getElementById('loadingBox').classList.add('hidden');
+        document.getElementById('errorBox').classList.add('hidden');
         updateBrandDropdown();
         renderStores();
         return;
@@ -1316,9 +1325,12 @@
         if (cfg.engine === "HYBRID" && cfg.tomtomKey) {
           document.getElementById('loadingMsg').innerText = "正在掃描手搖飲、冷門店與連鎖咖啡店...";
           const [ttRes, osmRes] = await Promise.allSettled([
-            queryTomTomSerial(lat, lng, radiusKm, cfg.tomtomKey),
-            queryOsmStoresReliable(lat, lng, radiusKm)
+            queryTomTomSerial(lat, lng, radiusKm, cfg.tomtomKey, mySeq),
+            queryOsmStoresReliable(lat, lng, radiusKm, mySeq)
           ]);
+          // 阻擋過期回應覆蓋畫面
+          if (mySeq !== activeSearchSeq) return;
+
           const ttData = ttRes.status === "fulfilled" ? ttRes.value : { items: [] };
           const osmList = osmRes.status === "fulfilled" ? osmRes.value : [];
 
@@ -1338,12 +1350,16 @@
         } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
           document.getElementById('loadingMsg').innerText = "正在透過 Google Places 搜尋...";
           rawList = await queryGooglePlaces(lat, lng, radiusKm, cfg.googleKey);
+          if (mySeq !== activeSearchSeq) return;
           diagLabel = `Google (${rawList.length})`;
         } else {
           document.getElementById('loadingMsg').innerText = "正在透過 OpenStreetMap 搜尋...";
-          rawList = await queryOsmStoresReliable(lat, lng, radiusKm);
+          rawList = await queryOsmStoresReliable(lat, lng, radiusKm, mySeq);
+          if (mySeq !== activeSearchSeq) return;
           diagLabel = `OSM (${rawList.length})`;
         }
+
+        if (mySeq !== activeSearchSeq) return;
 
         const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
         const customMeta = JSON.parse(localStorage.getItem('custom_store_meta') || '{}');
@@ -1396,14 +1412,19 @@
 
         const noAddrStores = allStores.filter(s => !s.address).slice(0, 6);
         noAddrStores.forEach((st, idx) => {
-          setTimeout(() => reverseGeocodeStore(st.id, true), (idx + 1) * 1100);
+          setTimeout(() => {
+            if (mySeq === activeSearchSeq) reverseGeocodeStore(st.id, true);
+          }, (idx + 1) * 1100);
         });
       } catch (err) {
+        if (mySeq !== activeSearchSeq) return;
         document.getElementById('errorBox').classList.remove('hidden');
         document.getElementById('errorMsg').innerText = err.message || "連線逾時，請稍候再試。";
         document.getElementById('sourceDiagText').innerText = '連線失敗';
       } finally {
-        document.getElementById('loadingBox').classList.add('hidden');
+        if (mySeq === activeSearchSeq) {
+          document.getElementById('loadingBox').classList.add('hidden');
+        }
       }
     }
 
@@ -1709,7 +1730,6 @@
       }
     }
 
-    // 帶 2.5 秒硬性保險計時器的 GPS 定位，徹底解決 iOS Safari 首次開啟卡住問題
     function useCurrentLocation(isAutoBoot = false) {
       const triggerFallback = (showAlert = false) => {
         if (isAutoBoot) {
@@ -1733,7 +1753,6 @@
         document.getElementById('loadingMsg').innerText = "正在取得目前位置...";
       }
 
-      // 2.5 秒硬性保底：若 iOS Safari Geolocation 卡住無回應，立刻用預設座標開抓
       const hardGuardTimer = setTimeout(() => {
         if (!settled && isAutoBoot) {
           settled = true;
