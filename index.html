@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="手搖飲雷達" />
   <meta name="theme-color" content="#059669" />
-  <title>手搖飲雷達 v5.1</title>
+  <title>手搖飲雷達 v5.2</title>
   <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%23047857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M58 14 L52 32' stroke='%23fef08a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M33 34 L67 34 L62 82 C61.5 85 59 87 56 87 L44 87 C41 87 38.5 85 38 82 Z' fill='%23ffffff'/%3E%3Cpath d='M36 52 L64 52 L61 81 C60.7 83.5 58.8 85 56.3 85 L43.7 85 C41.2 85 39.3 83.5 39 81 Z' fill='%23d97706' opacity='0.88'/%3E%3Crect x='29' y='30' width='42' height='6' rx='3' fill='%23ecfdf5'/%3E%3Ccircle cx='44' cy='76' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='53' cy='78' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='49' cy='70' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='57' cy='71' r='3.5' fill='%231c1917'/%3E%3C/svg%3E" />
   <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
   <script>
@@ -180,7 +180,7 @@
               </svg>
             </div>
             <h1 class="font-bold text-[16px] tracking-tight text-neutral-900 whitespace-nowrap">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v5.1</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v5.2</span>
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
@@ -200,11 +200,11 @@
           </div>
         </div>
 
-        <!-- 搜尋列（開啟自動 GPS 定位並填入目前地址） -->
+        <!-- 搜尋列（開啟自動 GPS 定位，2.5 秒防卡死保底） -->
         <div class="flex items-center gap-1.5">
           <div class="flex-1 flex items-center bg-black/[0.06] rounded-xl px-2.5 py-1.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/40 transition">
             <button onclick="useCurrentLocation(false)" title="重新定位目前 GPS 位置" class="text-emerald-600 pr-1.5 text-sm active:scale-90 transition">📍</button>
-            <input id="addressInput" type="text" value="" placeholder="正在取得目前 GPS 位置..."
+            <input id="addressInput" type="text" value="" placeholder="搜尋地址、商圈或地標..."
                    oninput="toggleClearAddressBtn()"
                    onkeydown="if(event.key==='Enter'){ this.blur(); searchByAddress(); }"
                    onblur="resetViewportScroll()"
@@ -269,7 +269,7 @@
     <main class="flex-1 min-h-0 flex overflow-hidden relative">
       <aside id="listPanel" class="w-full md:w-[400px] bg-[#F2F2F7] md:border-r md:border-black/[0.08] flex flex-col min-h-0 z-10">
         <div class="px-4 py-1.5 flex justify-between items-center gap-2 text-[11px] text-neutral-500 shrink-0">
-          <span id="statusText" class="truncate">正在取得目前 GPS 位置...</span>
+          <span id="statusText" class="truncate">正在初始化...</span>
           <div class="flex items-center gap-2 shrink-0">
             <span id="sourceDiagText" class="text-[10px] font-medium text-emerald-700"></span>
             <button onclick="fetchNearbyDrinks(currentLat, currentLng, currentLabel, true)" title="強制重新向圖資抓最新資料" class="text-[10px] text-neutral-500 underline">重抓</button>
@@ -713,7 +713,6 @@
     };
 
     const BRAND_ICON_STYLES = {
-      // 手搖飲品牌
       "50嵐": { short: "50", bg: "#FACC15", text: "#1E3A8A" },
       "可不可": { short: "可不可", bg: "#1E3A8A", text: "#FDE68A" },
       "得正": { short: "得正", bg: "#3F6212", text: "#ECFCCB" },
@@ -740,7 +739,6 @@
       "先喝道": { short: "先喝", bg: "#9F1239", text: "#FFE4E6" },
       "老賴茶棧": { short: "老賴", bg: "#991B1B", text: "#FEF2F2" },
       "春陽茶事": { short: "春陽", bg: "#854D0E", text: "#FEF9C3" },
-      // 連鎖咖啡品牌
       "星巴克 Starbucks": { short: "星巴克", bg: "#006241", text: "#FFFFFF" },
       "路易莎 Louisa": { short: "路易莎", bg: "#C2410C", text: "#FFFFFF" },
       "85度C": { short: "85°C", bg: "#DC2626", text: "#FEF08A" },
@@ -766,7 +764,7 @@
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
     const BRAND_CATALOG = Object.assign({}, COFFEE_CHAIN_CATALOG, window.FULL_BRAND_CATALOG || {});
-    const SESSION_CACHE_PREFIX = "drink_radar_cache_v51_";
+    const SESSION_CACHE_PREFIX = "drink_radar_cache_v52_";
 
     const FALLBACK_LAT = 24.2098;
     const FALLBACK_LNG = 120.6186;
@@ -979,7 +977,6 @@
       );
     }
 
-    // trustedTag=true 表示來自 OSM shop=beverages/tea/coffee 或 TomTom 類別全掃，放行冷門文青店名
     function isLikelyDrinkShop(name, trustedTag = false) {
       if (!name) return false;
       if (NON_DRINK_BLACKLIST.some(ex => name.includes(ex))) return false;
@@ -992,7 +989,6 @@
     async function queryTomTomSerial(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
       const querySpecs = [
-        // 類別全掃（信任分類，不要求店名一定有「飲料」二字，可撈出冷門店與咖啡店）
         {
           url: `https://api.tomtom.com/search/2/categorySearch/${encodeURIComponent("茶飲")}.json?key=${encodeURIComponent(apiKey)}&lat=${lat}&lon=${lng}&radius=${radiusM}&limit=100&countrySet=TW&language=zh-TW&categorySet=9376`,
           trusted: true
@@ -1058,7 +1054,6 @@
     async function runOsmRaceOnce(lat, lng, radiusKm) {
       const bb = getBoundingBox(lat, lng, radiusKm);
       const bboxStr = `${bb.south},${bb.west},${bb.north},${bb.east}`;
-      // 加入 shop=coffee 與 amenity=cafe 撈取冷門獨立飲料店與連鎖咖啡店
       const ql = `[out:json][timeout:14];(node["shop"="beverages"](${bboxStr});node["shop"="tea"](${bboxStr});node["shop"="coffee"](${bboxStr});node["amenity"="cafe"](${bboxStr}););out;`;
 
       const endpoints = [
@@ -1093,7 +1088,6 @@
       return elements
         .map(el => {
           const tags = el.tags || {};
-          // 明確標記為 beverages / tea / coffee 的節點直接放行（不限制文青店名必須包含關鍵字）
           const hasExplicitDrinkShopTag = ["beverages", "tea", "coffee"].includes(tags.shop);
           return {
             id: "OSM_" + el.id,
@@ -1715,26 +1709,49 @@
       }
     }
 
+    // 帶 2.5 秒硬性保險計時器的 GPS 定位，徹底解決 iOS Safari 首次開啟卡住問題
     function useCurrentLocation(isAutoBoot = false) {
-      if (!navigator.geolocation) {
+      const triggerFallback = (showAlert = false) => {
         if (isAutoBoot) {
           document.getElementById('addressInput').value = FALLBACK_LABEL;
           toggleClearAddressBtn();
           fetchNearbyDrinks(FALLBACK_LAT, FALLBACK_LNG, FALLBACK_LABEL);
-        } else {
-          alert("此瀏覽器不支援 GPS 定位");
+        } else if (showAlert) {
+          alert("無法取得 GPS 定位（請確認 Safari 已允許位置權限）");
         }
+      };
+
+      if (!navigator.geolocation) {
+        triggerFallback(true);
         return;
       }
 
+      let settled = false;
       document.getElementById('statusText').innerText = "正在定位目前 GPS 位置...";
+      if (isAutoBoot) {
+        document.getElementById('loadingBox').classList.remove('hidden');
+        document.getElementById('loadingMsg').innerText = "正在取得目前位置...";
+      }
+
+      // 2.5 秒硬性保底：若 iOS Safari Geolocation 卡住無回應，立刻用預設座標開抓
+      const hardGuardTimer = setTimeout(() => {
+        if (!settled && isAutoBoot) {
+          settled = true;
+          triggerFallback(false);
+        }
+      }, 2500);
+
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
+          clearTimeout(hardGuardTimer);
+          const wasTimedOut = settled;
+          settled = true;
+
           const lat = pos.coords.latitude;
           const lng = pos.coords.longitude;
           document.getElementById('addressInput').value = "目前位置（解析地址中...）";
           toggleClearAddressBtn();
-          fetchNearbyDrinks(lat, lng, "目前位置");
+          fetchNearbyDrinks(lat, lng, "目前位置", wasTimedOut);
 
           const resolvedAddr = await reverseGeocodeCoords(lat, lng);
           if (resolvedAddr) {
@@ -1752,15 +1769,13 @@
           }
         },
         (err) => {
-          if (isAutoBoot) {
-            document.getElementById('addressInput').value = FALLBACK_LABEL;
-            toggleClearAddressBtn();
-            fetchNearbyDrinks(FALLBACK_LAT, FALLBACK_LNG, FALLBACK_LABEL);
-          } else {
-            alert("無法取得 GPS 定位（請確認 Safari 已允許位置權限）");
+          clearTimeout(hardGuardTimer);
+          if (!settled) {
+            settled = true;
+            triggerFallback(true);
           }
         },
-        { enableHighAccuracy: true, timeout: 5500, maximumAge: 60000 }
+        { enableHighAccuracy: false, timeout: 4000, maximumAge: 120000 }
       );
     }
 
@@ -1975,4 +1990,36 @@
 
         if (items.length) {
           const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
-          customMenus[selectedStore
+          customMenus[selectedStore.name] = [{ category: "自訂收錄品項", items }];
+          localStorage.setItem('custom_drink_menus', JSON.stringify(customMenus));
+          selectedStore.menu = { source: "B", label: "在地收錄菜單", categories: customMenus[selectedStore.name] };
+        }
+      }
+
+      document.getElementById('editStoreModal').classList.add('hidden');
+      openDrawer(selectedStore);
+      updateBrandDropdown();
+      renderStores();
+    }
+
+    function openCartModal() {
+      if (cartStoreId) {
+        const st = allStores.find(s => String(s.id) === String(cartStoreId));
+        if (st) return openDrawer(st);
+      }
+      if (selectedStore) {
+        const drawer = document.getElementById('menuDrawer');
+        drawer.classList.remove('hidden');
+        requestAnimationFrame(() => drawer.classList.remove('translate-x-full'));
+      } else {
+        alert("請先點選一家飲品店再開始點餐");
+      }
+    }
+
+    // 初始載入
+    resetViewportScroll();
+    updateCartUI();
+    useCurrentLocation(true);
+  </script>
+</body>
+</html>
