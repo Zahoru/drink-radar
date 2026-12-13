@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="手搖飲雷達" />
   <meta name="theme-color" content="#059669" />
-  <title>手搖飲雷達 v5.3</title>
+  <title>手搖飲雷達 v5.4</title>
   <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%23047857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M58 14 L52 32' stroke='%23fef08a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M33 34 L67 34 L62 82 C61.5 85 59 87 56 87 L44 87 C41 87 38.5 85 38 82 Z' fill='%23ffffff'/%3E%3Cpath d='M36 52 L64 52 L61 81 C60.7 83.5 58.8 85 56.3 85 L43.7 85 C41.2 85 39.3 83.5 39 81 Z' fill='%23d97706' opacity='0.88'/%3E%3Crect x='29' y='30' width='42' height='6' rx='3' fill='%23ecfdf5'/%3E%3Ccircle cx='44' cy='76' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='53' cy='78' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='49' cy='70' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='57' cy='71' r='3.5' fill='%231c1917'/%3E%3C/svg%3E" />
   <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
   <script>
@@ -180,17 +180,18 @@
               </svg>
             </div>
             <h1 class="font-bold text-[16px] tracking-tight text-neutral-900 whitespace-nowrap">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v5.3</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v5.4</span>
           </div>
 
+          <!-- 齒輪設定移至新增按鈕旁邊 -->
           <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="openAddStoreModal()" title="手動新增圖資未收錄的飲料店"
-                    class="px-2.5 py-1.5 rounded-full bg-black/[0.05] active:bg-black/[0.1] text-neutral-700 text-xs font-semibold whitespace-nowrap transition">
-              ➕ 新增
-            </button>
             <button onclick="openApiConfigModal()" title="圖資與系統設定"
                     class="w-8 h-8 rounded-full bg-black/[0.05] active:bg-black/[0.1] flex items-center justify-center text-neutral-600 text-sm transition">
               ⚙️
+            </button>
+            <button onclick="openAddStoreModal()" title="手動新增圖資未收錄的飲料店"
+                    class="px-2.5 py-1.5 rounded-full bg-black/[0.05] active:bg-black/[0.1] text-neutral-700 text-xs font-semibold whitespace-nowrap transition">
+              ➕ 新增
             </button>
             <button onclick="openCartModal()"
                     class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-600 active:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap transition">
@@ -231,7 +232,7 @@
           </select>
         </div>
 
-        <!-- 快選膠囊列 -->
+        <!-- 快選膠囊列（新增「只看手搖」免重搜即時篩選） -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <select id="brandFilterSelect" onchange="renderStores()"
                   class="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200/80 rounded-full text-xs font-semibold focus:outline-none shrink-0">
@@ -241,6 +242,11 @@
           <label class="flex items-center gap-1 px-2.5 py-1 bg-white border border-black/[0.08] rounded-full text-xs text-neutral-700 font-medium cursor-pointer shrink-0">
             <input id="onlyMenuCheckbox" type="checkbox" onchange="updateBrandDropdown(); renderStores();" class="accent-emerald-600 rounded" />
             <span>有菜單</span>
+          </label>
+
+          <label class="flex items-center gap-1 px-2.5 py-1 bg-white border border-black/[0.08] rounded-full text-xs text-neutral-700 font-medium cursor-pointer shrink-0">
+            <input id="onlyBubbleTeaCheckbox" type="checkbox" onchange="updateBrandDropdown(); renderStores();" class="accent-emerald-600 rounded" />
+            <span>只看手搖</span>
           </label>
 
           <span class="text-neutral-300">|</span>
@@ -712,6 +718,15 @@
       }
     };
 
+    const COFFEE_BRAND_KEYS = new Set(Object.keys(COFFEE_CHAIN_CATALOG));
+
+    function isCoffeeShop(store) {
+      if (!store) return false;
+      if (COFFEE_BRAND_KEYS.has(store.brandGroup)) return true;
+      const lower = (store.name || "").toLowerCase();
+      return lower.includes("咖啡") || lower.includes("coffee") || lower.includes("café") || lower.includes("cafe") || lower.includes("怡客");
+    }
+
     const BRAND_ICON_STYLES = {
       "50嵐": { short: "50", bg: "#FACC15", text: "#1E3A8A" },
       "可不可": { short: "可不可", bg: "#1E3A8A", text: "#FDE68A" },
@@ -764,7 +779,7 @@
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
     const BRAND_CATALOG = Object.assign({}, COFFEE_CHAIN_CATALOG, window.FULL_BRAND_CATALOG || {});
-    const SESSION_CACHE_PREFIX = "drink_radar_cache_v53_";
+    const SESSION_CACHE_PREFIX = "drink_radar_cache_v54_";
 
     const FALLBACK_LAT = 24.2098;
     const FALLBACK_LNG = 120.6186;
@@ -862,7 +877,7 @@
     let selectedStore = null;
     let cartStoreId = null;
     let cart = [];
-    let activeSearchSeq = 0; // 請求序號防競態保護
+    let activeSearchSeq = 0;
     const addrCache = {};
 
     const map = L.map('map').setView([currentLat, currentLng], 14);
@@ -925,11 +940,20 @@
       return cleaned || storeName;
     }
 
+    function getFilteredByToggles() {
+      const onlyMenu = document.getElementById("onlyMenuCheckbox").checked;
+      const onlyBubbleTea = document.getElementById("onlyBubbleTeaCheckbox").checked;
+      return allStores.filter(s => {
+        if (onlyMenu && s.menu.source === "NONE") return false;
+        if (onlyBubbleTea && isCoffeeShop(s)) return false;
+        return true;
+      });
+    }
+
     function updateBrandDropdown() {
       const select = document.getElementById("brandFilterSelect");
       const prevVal = select.value;
-      const onlyMenu = document.getElementById("onlyMenuCheckbox").checked;
-      const baseList = onlyMenu ? allStores.filter(s => s.menu.source !== "NONE") : allStores;
+      const baseList = getFilteredByToggles();
 
       const countMap = {};
       baseList.forEach(s => {
@@ -1012,7 +1036,6 @@
       let hardBlocked = false;
 
       for (let i = 0; i < querySpecs.length; i++) {
-        // 若已有更新的搜尋請求發出，立刻中止過期查詢
         if (hardBlocked || seqId !== activeSearchSeq) break;
         const { url, trusted } = querySpecs[i];
         let resp = null;
@@ -1266,7 +1289,7 @@
     }
 
     async function fetchNearbyDrinks(lat, lng, label, forceRefresh = false) {
-      const mySeq = ++activeSearchSeq; // 每次發起新搜尋遞增序號，作廢所有舊請求
+      const mySeq = ++activeSearchSeq;
       currentLat = lat;
       currentLng = lng;
       currentLabel = label;
@@ -1328,7 +1351,6 @@
             queryTomTomSerial(lat, lng, radiusKm, cfg.tomtomKey, mySeq),
             queryOsmStoresReliable(lat, lng, radiusKm, mySeq)
           ]);
-          // 阻擋過期回應覆蓋畫面
           if (mySeq !== activeSearchSeq) return;
 
           const ttData = ttRes.status === "fulfilled" ? ttRes.value : { items: [] };
@@ -1628,10 +1650,9 @@
     // 7. 品牌專屬 Icon 列表與地圖渲染
     // ==========================================
     function renderStores() {
-      const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
       const selectedBrand = document.getElementById('brandFilterSelect').value;
+      let filtered = getFilteredByToggles();
 
-      let filtered = onlyMenu ? allStores.filter(s => s.menu.source !== "NONE") : allStores;
       if (selectedBrand !== "ALL") {
         filtered = filtered.filter(s => s.brandGroup === selectedBrand);
       }
