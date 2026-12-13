@@ -3,7 +3,85 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>手搖飲雷達 v4.6</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="手搖飲雷達" />
+  <meta name="theme-color" content="#059669" />
+  <title>手搖飲雷達 v4.8</title>
+  <!-- 預設 SVG Favicon（瀏覽器分頁小圖示） -->
+  <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%23047857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M58 14 L52 32' stroke='%23fef08a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M33 34 L67 34 L62 82 C61.5 85 59 87 56 87 L44 87 C41 87 38.5 85 38 82 Z' fill='%23ffffff'/%3E%3Cpath d='M36 52 L64 52 L61 81 C60.7 83.5 58.8 85 56.3 85 L43.7 85 C41.2 85 39.3 83.5 39 81 Z' fill='%23d97706' opacity='0.88'/%3E%3Crect x='29' y='30' width='42' height='6' rx='3' fill='%23ecfdf5'/%3E%3Ccircle cx='44' cy='76' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='53' cy='78' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='49' cy='70' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='57' cy='71' r='3.5' fill='%231c1917'/%3E%3C/svg%3E" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
+  <script>
+    // 自動繪製高解析 180x180 PNG 供 iPhone「加入主畫面」使用
+    (function generateAppIcons() {
+      try {
+        const size = 180;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        // 翡翠綠漸層背景
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, '#10B981');
+        grad.addColorStop(1, '#047857');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // 粗吸管
+        ctx.strokeStyle = '#FDE047';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(108, 24);
+        ctx.lineTo(94, 62);
+        ctx.stroke();
+
+        // 杯身
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(58, 62);
+        ctx.lineTo(122, 62);
+        ctx.lineTo(112, 146);
+        ctx.quadraticCurveTo(111, 154, 102, 154);
+        ctx.lineTo(78, 154);
+        ctx.quadraticCurveTo(69, 154, 68, 146);
+        ctx.closePath();
+        ctx.fill();
+
+        // 奶茶茶湯
+        ctx.fillStyle = '#D97706';
+        ctx.beginPath();
+        ctx.moveTo(63, 94);
+        ctx.lineTo(117, 94);
+        ctx.lineTo(110, 144);
+        ctx.quadraticCurveTo(109, 150, 102, 150);
+        ctx.lineTo(78, 150);
+        ctx.quadraticCurveTo(71, 150, 70, 144);
+        ctx.closePath();
+        ctx.fill();
+
+        // 封膜杯蓋
+        ctx.fillStyle = '#ECFDF5';
+        ctx.beginPath();
+        ctx.roundRect(52, 54, 76, 11, 5.5);
+        ctx.fill();
+
+        // 黑糖波霸珍珠
+        ctx.fillStyle = '#1C1917';
+        const pearls = [[78, 138], [92, 140], [103, 136], [85, 127], [98, 126]];
+        pearls.forEach(([px, py]) => {
+          ctx.beginPath();
+          ctx.arc(px, py, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const pngUrl = canvas.toDataURL('image/png');
+        const touchLink = document.getElementById('appleTouchIconLink');
+        if (touchLink) touchLink.href = pngUrl;
+      } catch (_) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -74,6 +152,20 @@
       font-size: 12px;
       font-weight: 800;
     }
+    .brand-map-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body class="select-none">
@@ -84,9 +176,20 @@
       <div class="max-w-7xl mx-auto space-y-2">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <div class="w-7 h-7 rounded-xl bg-emerald-600 flex items-center justify-center text-white text-sm shadow-xs">🧋</div>
+            <!-- 品牌專屬 SVG App Icon -->
+            <div class="w-7 h-7 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-xs shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 100 100" fill="none">
+                <path d="M58 12 L51 32" stroke="#FDE047" stroke-width="7" stroke-linecap="round"/>
+                <path d="M31 33 L69 33 L63 83 C62.5 87 59.5 89 56 89 L44 89 C40.5 89 37.5 87 37 83 Z" fill="#FFFFFF"/>
+                <path d="M35 54 L65 54 L61 82 C60.6 85 58.5 87 55.8 87 L44.2 87 C41.5 87 39.4 85 39 82 Z" fill="#D97706"/>
+                <rect x="27" y="29" width="46" height="6" rx="3" fill="#ECFDF5"/>
+                <circle cx="44" cy="77" r="4" fill="#1C1917"/>
+                <circle cx="55" cy="78" r="4" fill="#1C1917"/>
+                <circle cx="50" cy="69" r="4" fill="#1C1917"/>
+              </svg>
+            </div>
             <h1 class="font-bold text-[17px] tracking-tight text-neutral-900">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.6</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md">v4.8</span>
           </div>
 
           <div class="flex items-center gap-1.5">
@@ -319,14 +422,14 @@
     </div>
   </div>
 
-  <!-- 手動新增門市彈窗（解決 TomTom/OSM 漏建檔的新開幕或在地品牌） -->
+  <!-- 手動新增門市彈窗 -->
   <div id="addStoreModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base text-neutral-900">➕ 新增未收錄飲料店</h3>
         <button onclick="document.getElementById('addStoreModal').classList.add('hidden')" class="w-7 h-7 rounded-full bg-neutral-100 text-neutral-500 flex items-center justify-center text-sm">✕</button>
       </div>
-      <p class="text-[11px] text-neutral-500 leading-relaxed">若圖資尚未建檔（如一沐日、牧夏等），輸入後會永久保存在手機裡，並自動帶入完整菜單。</p>
+      <p class="text-[11px] text-neutral-500 leading-relaxed">若圖資尚未建檔（如一沐日、牧夏、UG 等），輸入後會永久保存在手機裡，並自動帶入完整菜單。</p>
       <div class="space-y-2.5 text-xs">
         <div>
           <label class="block text-neutral-500 font-semibold mb-1">店家完整名稱（含品牌名可自動配對菜單）</label>
@@ -350,7 +453,7 @@
     </div>
   </div>
 
-  <!-- 系統與圖資設定彈窗 -->
+  <!-- 系統與圖資設定彈窗（純免綁信用卡版本） -->
   <div id="apiConfigModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
       <div class="flex justify-between items-center">
@@ -367,8 +470,8 @@
         <label class="flex items-start gap-2.5 p-3 border border-emerald-200 bg-emerald-50/40 rounded-2xl cursor-pointer">
           <input type="radio" name="engineChoice" value="HYBRID" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
-            <div class="font-bold text-neutral-900">雙引擎（TomTom ＋ OSM 並行）</div>
-            <div class="text-neutral-500 mt-0.5">跨分頁快取保護（切換不縮水）＋ 合併自建門市。</div>
+            <div class="font-bold text-neutral-900">雙引擎（TomTom ＋ OSM 並行，免綁卡）</div>
+            <div class="text-neutral-500 mt-0.5">內建免綁卡共用金鑰 ＋ 免費 OpenStreetMap 雙圖資合併。</div>
             <input id="tomtomKeyInput" type="password" placeholder="可貼入個人 TomTom API Key（留空用內建）"
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
@@ -386,7 +489,7 @@
           <input type="radio" name="engineChoice" value="GOOGLE" class="mt-0.5 accent-emerald-600" />
           <div class="flex-1">
             <div class="font-bold text-neutral-900">Google Places API (New)</div>
-            <div class="text-neutral-500 mt-0.5">需貼入個人 Google API Key（最精準）。</div>
+            <div class="text-neutral-500 mt-0.5">選用：若已有個人 Google API Key 可貼入使用。</div>
             <input id="googleKeyInput" type="password" placeholder="貼上 AIzaSy 開頭的 Google API Key..."
                    class="mt-2 w-full px-2.5 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-mono select-text" />
           </div>
@@ -451,11 +554,51 @@
     }
 
     // ==========================================
-    // 1. 系統設定與跨分頁持久快取
+    // 1. 品牌專屬 Icon 配色表（地圖圓形徽章與列表識別）
+    // ==========================================
+    const BRAND_ICON_STYLES = {
+      "50嵐": { short: "50", bg: "#FACC15", text: "#1E3A8A" },
+      "可不可": { short: "可不可", bg: "#1E3A8A", text: "#FDE68A" },
+      "得正": { short: "得正", bg: "#3F6212", text: "#ECFCCB" },
+      "麻古": { short: "麻古", bg: "#DC2626", text: "#FFFFFF" },
+      "迷客夏": { short: "迷", bg: "#16A34A", text: "#FFFFFF" },
+      "一沐日": { short: "一沐", bg: "#4D7C0F", text: "#FEF9C3" },
+      "龜記": { short: "龜記", bg: "#B45309", text: "#FEF3C7" },
+      "牧夏": { short: "牧夏", bg: "#D97706", text: "#FFFFFF" },
+      "八曜和茶": { short: "八曜", bg: "#EA580C", text: "#FFFFFF" },
+      "五桐號": { short: "五桐", bg: "#78350F", text: "#FEF3C7" },
+      "清心福全": { short: "清心", bg: "#15803D", text: "#FFFFFF" },
+      "茶湯會": { short: "茶湯", bg: "#92400E", text: "#FDE68A" },
+      "CoCo": { short: "CoCo", bg: "#F97316", text: "#FFFFFF" },
+      "大苑子": { short: "大苑", bg: "#65A30D", text: "#FFFFFF" },
+      "鶴茶樓": { short: "鶴", bg: "#115E59", text: "#CCFBF1" },
+      "大茗本位製茶堂": { short: "大茗", bg: "#365314", text: "#ECFCCB" },
+      "TEA TOP": { short: "TOP", bg: "#B91C1C", text: "#FFFFFF" },
+      "UG樂己": { short: "UG", bg: "#0F766E", text: "#CCFBF1" },
+      "萬波": { short: "萬波", bg: "#B45309", text: "#FFFFFF" },
+      "珍煮丹": { short: "珍煮", bg: "#292524", text: "#FDE68A" },
+      "再睡5分鐘": { short: "再睡", bg: "#CA8A04", text: "#FFFFFF" },
+      "茶之魔手": { short: "茶魔", bg: "#1D4ED8", text: "#FFFFFF" },
+      "烏弄": { short: "烏弄", bg: "#065F46", text: "#D1FAE5" },
+      "先喝道": { short: "先喝", bg: "#9F1239", text: "#FFE4E6" },
+      "老賴茶棧": { short: "老賴", bg: "#991B1B", text: "#FEF2F2" },
+      "春陽茶事": { short: "春陽", bg: "#854D0E", text: "#FEF9C3" }
+    };
+
+    function getBrandBadgeStyle(brandGroup, hasMenu) {
+      if (BRAND_ICON_STYLES[brandGroup]) return BRAND_ICON_STYLES[brandGroup];
+      const short = (brandGroup || "茶").slice(0, 2);
+      return hasMenu
+        ? { short, bg: "#059669", text: "#FFFFFF" }
+        : { short, bg: "#64748B", text: "#FFFFFF" };
+    }
+
+    // ==========================================
+    // 2. 系統設定與跨分頁持久快取
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
     const BRAND_CATALOG = window.FULL_BRAND_CATALOG || {};
-    const SESSION_CACHE_PREFIX = "drink_radar_cache_v46_";
+    const SESSION_CACHE_PREFIX = "drink_radar_cache_v48_";
 
     function readSessionCache(key) {
       try {
@@ -540,7 +683,7 @@
     }
 
     // ==========================================
-    // 2. 狀態與地圖初始化
+    // 3. 狀態與地圖初始化
     // ==========================================
     let currentLat = 24.1818;
     let currentLng = 120.6168;
@@ -636,7 +779,7 @@
     }
 
     // ==========================================
-    // 3. 精簡低負載序列 TomTom + 雙輪重試 OSM + 本地自建門市合併
+    // 4. TomTom + OSM 雙引擎搜尋
     // ==========================================
     const NON_DRINK_BLACKLIST = [
       "7-ELEVEN", "全家", "萊爾富", "OK超商", "洗衣", "銘版", "有限公司", "股份",
@@ -670,7 +813,6 @@
       return DRINK_POSITIVE_KEYWORDS.some(kw => upper.includes(kw));
     }
 
-    // 精簡為 10 輪低頻序列請求（間隔 360ms），既能撈齊連鎖店又大幅降低 429 機率
     async function queryTomTomSerial(lat, lng, radiusKm, apiKey) {
       const radiusM = Math.round(radiusKm * 1000);
       const urls = [
@@ -839,36 +981,23 @@
       return true;
     }
 
-    function mergeTomTomAndOsm(ttList, osmList) {
+    function mergeMultiSources(lists) {
       const merged = [];
-      ttList.forEach(tt => {
-        if (!tt.name || !tt.lat || !tt.lng) return;
-        const dup = merged.find(m => m.id === tt.id || isSamePhysicalStore(m, tt));
-        if (dup) {
-          if (!dup.phone && tt.phone) dup.phone = tt.phone;
-          if (!dup.address && tt.address) dup.address = tt.address;
-          if (tt.address && tt.address.includes("號") && !dup.address.includes("號")) dup.address = tt.address;
-        } else {
-          merged.push({ ...tt });
-        }
-      });
-
-      osmList.forEach(osm => {
-        if (!osm.name || !osm.lat || !osm.lng) return;
-        const match = merged.find(m => isSamePhysicalStore(m, osm));
+      lists.flat().forEach(item => {
+        if (!item || !item.name || !item.lat || !item.lng) return;
+        const match = merged.find(m => m.id === item.id || isSamePhysicalStore(m, item));
         if (match) {
-          if (!match.phone && osm.phone) match.phone = osm.phone;
-          if (!match.address && osm.address) match.address = osm.address;
-          if (osm.address && osm.address.includes("號") && !match.address.includes("號")) match.address = osm.address;
-          if (osm.name.length > match.name.length && osm.name.includes(match.name)) match.name = osm.name;
+          if (!match.phone && item.phone) match.phone = item.phone;
+          if (!match.address && item.address) match.address = item.address;
+          if (item.address && item.address.includes("號") && !match.address.includes("號")) match.address = item.address;
+          if (item.name.length > match.name.length && item.name.includes(match.name)) match.name = item.name;
         } else {
-          merged.push({ ...osm });
+          merged.push({ ...item });
         }
       });
       return merged;
     }
 
-    // 合併使用者手動新增的本地自建門市（永久存於 localStorage）
     function injectCustomAddedStores(baseList, lat, lng, radiusKm, isNorth) {
       const added = JSON.parse(localStorage.getItem('custom_added_stores') || '[]');
       const customMenus = JSON.parse(localStorage.getItem('custom_drink_menus') || '{}');
@@ -1005,7 +1134,7 @@
             }
             throw new Error("目前圖資伺服器暫時忙碌，請點擊下方重新嘗試。");
           }
-          rawList = mergeTomTomAndOsm(ttData.items, osmList);
+          rawList = mergeMultiSources([ttData.items, osmList]);
           diagLabel = `TT ${ttData.items.length} + OSM ${osmList.length}`;
         } else if (cfg.engine === "GOOGLE" && cfg.googleKey) {
           document.getElementById('loadingMsg').innerText = "正在透過 Google Places 搜尋...";
@@ -1053,7 +1182,6 @@
 
         const prevGood = readSessionCache(cacheKey);
         if (prevGood && prevGood.stores.length > parsed.length + 5) {
-          // 若本次因限流抓得比同一分頁先前抓的少很多，保留較完整的那份快取
           allStores = injectCustomAddedStores(prevGood.stores, lat, lng, radiusKm, isNorth);
           document.getElementById('sourceDiagText').innerText = prevGood.diag;
         } else {
@@ -1081,7 +1209,7 @@
     }
 
     // ==========================================
-    // 4. 手動新增門市（永久存入本地）
+    // 5. 手動新增門市
     // ==========================================
     function openAddStoreModal() {
       document.getElementById('newStoreNameInput').value = "";
@@ -1136,7 +1264,7 @@
     }
 
     // ==========================================
-    // 5. 訂購清單
+    // 6. 訂購清單
     // ==========================================
     const SUGAR_LEVELS = ["正常糖", "少糖", "半糖", "微糖", "二分糖", "一分糖", "無糖"];
     const ICE_LEVELS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "常溫", "熱飲"];
@@ -1265,7 +1393,7 @@
     }
 
     // ==========================================
-    // 6. 列表與地圖渲染
+    // 7. 品牌專屬 Icon 列表與地圖渲染
     // ==========================================
     function renderStores() {
       const onlyMenu = document.getElementById('onlyMenuCheckbox').checked;
@@ -1290,9 +1418,10 @@
 
       filtered.forEach(store => {
         const hasMenu = store.menu.source !== "NONE";
+        const brandStyle = getBrandBadgeStyle(store.brandGroup, hasMenu);
         const badge = hasMenu
-          ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">${store.menu.source === "A" ? "完整菜單" : "自訂菜單"}</span>`
-          : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500 font-medium">可搜菜單</span>`;
+          ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold shrink-0">${store.menu.source === "A" ? "完整菜單" : "自訂菜單"}</span>`
+          : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500 font-medium shrink-0">可搜菜單</span>`;
 
         const addrHtml = store.address
           ? `<p class="text-xs text-neutral-500 mt-1 truncate">📍 ${store.address}</p>`
@@ -1311,8 +1440,12 @@
         card.className = "ios-card p-3.5 active:scale-[0.99] transition-transform cursor-pointer";
         card.onclick = () => openDrawer(store);
         card.innerHTML = `
-          <div class="flex justify-between items-start gap-2">
-            <div class="min-w-0">
+          <div class="flex justify-between items-start gap-2.5">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-xs shrink-0 shadow-2xs"
+                 style="background-color:${brandStyle.bg}; color:${brandStyle.text};">
+              ${brandStyle.short}
+            </div>
+            <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
                 <h3 class="font-bold text-neutral-900 text-[15px] truncate">${store.name}</h3>
                 ${badge}
@@ -1321,14 +1454,20 @@
             </div>
             <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg shrink-0">${store.distance.toFixed(2)} km</span>
           </div>
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between items-center pl-11">
             ${phoneHtml}
             <span class="text-xs text-neutral-400 mt-2 font-medium">查看菜單 ›</span>
           </div>
         `;
         listEl.appendChild(card);
 
-        const m = L.marker([store.lat, store.lng]).addTo(storeMarkers);
+        const customPin = L.divIcon({
+          className: '',
+          html: `<div class="brand-map-pin" style="background-color:${brandStyle.bg}; color:${brandStyle.text};">${brandStyle.short}</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+        const m = L.marker([store.lat, store.lng], { icon: customPin }).addTo(storeMarkers);
         m.bindTooltip(`${store.name} (${store.distance.toFixed(2)} km)`);
         m.on('click', () => openDrawer(store));
       });
