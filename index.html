@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="手搖飲雷達" />
   <meta name="theme-color" content="#059669" />
-  <title>手搖飲雷達 v4.9</title>
+  <title>手搖飲雷達 v5.0</title>
   <link id="faviconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%23047857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M58 14 L52 32' stroke='%23fef08a' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M33 34 L67 34 L62 82 C61.5 85 59 87 56 87 L44 87 C41 87 38.5 85 38 82 Z' fill='%23ffffff'/%3E%3Cpath d='M36 52 L64 52 L61 81 C60.7 83.5 58.8 85 56.3 85 L43.7 85 C41.2 85 39.3 83.5 39 81 Z' fill='%23d97706' opacity='0.88'/%3E%3Crect x='29' y='30' width='42' height='6' rx='3' fill='%23ecfdf5'/%3E%3Ccircle cx='44' cy='76' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='53' cy='78' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='49' cy='70' r='3.5' fill='%231c1917'/%3E%3Ccircle cx='57' cy='71' r='3.5' fill='%231c1917'/%3E%3C/svg%3E" />
   <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="" />
   <script>
@@ -180,7 +180,7 @@
               </svg>
             </div>
             <h1 class="font-bold text-[16px] tracking-tight text-neutral-900 whitespace-nowrap">手搖飲雷達</h1>
-            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v4.9</span>
+            <span class="text-[10px] font-semibold text-neutral-500 bg-black/[0.05] px-1.5 py-0.5 rounded-md shrink-0">v5.0</span>
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
@@ -367,9 +367,9 @@
     </div>
   </div>
 
-  <!-- 甜度冰塊彈窗 -->
+  <!-- 甜度冰塊彈窗（訂購人必填防呆 ＋ 加料獨立選填欄位） -->
   <div id="drinkOptionModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 space-y-3.5 shadow-2xl max-h-[90dvh] overflow-y-auto">
       <div class="w-10 h-1 bg-neutral-200 rounded-full mx-auto sm:hidden -mt-2 mb-1"></div>
 
       <div class="flex justify-between items-start">
@@ -393,17 +393,29 @@
         <div id="iceOptions" class="grid grid-cols-4 gap-1.5 text-xs"></div>
       </div>
 
+      <!-- 欄位 1：訂購人名字（必填防呆） -->
+      <div>
+        <div class="flex items-center gap-1.5 mb-1.5">
+          <span class="text-xs font-bold text-neutral-800">訂購人名字</span>
+          <span class="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.2 rounded-md">* 必填</span>
+        </div>
+        <input id="optBuyerInput" type="text" placeholder="請輸入名字（例如：小明、王大明）..."
+               onblur="resetViewportScroll()"
+               class="w-full px-3.5 py-2.5 bg-neutral-100 rounded-xl text-xs text-neutral-900 placeholder-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 select-text" />
+      </div>
+
+      <!-- 欄位 2：加料 / 備註（選填獨立欄位） -->
       <div>
         <div class="flex justify-between items-center mb-1.5">
-          <span class="text-xs font-semibold text-neutral-500">訂購人 / 加料備註（選填）</span>
+          <span class="text-xs font-semibold text-neutral-500">加料 / 備註（選填）</span>
           <div class="flex gap-1 text-[11px]">
-            <button type="button" onclick="appendNote('加波霸')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+波霸</button>
-            <button type="button" onclick="appendNote('加珍珠')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+珍珠</button>
-            <button type="button" onclick="appendNote('加椰果')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+椰果</button>
-            <button type="button" onclick="appendNote('加粉粿')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+粉粿</button>
+            <button type="button" onclick="appendTopping('加波霸')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+波霸</button>
+            <button type="button" onclick="appendTopping('加珍珠')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+珍珠</button>
+            <button type="button" onclick="appendTopping('加椰果')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+椰果</button>
+            <button type="button" onclick="appendTopping('加粉粿')" class="px-2 py-0.5 bg-neutral-100 active:bg-neutral-200 rounded-md text-neutral-700 font-medium">+粉粿</button>
           </div>
         </div>
-        <input id="optNoteInput" type="text" placeholder="輸入名字（如：昭儒）或加料備註..."
+        <input id="optToppingInput" type="text" placeholder="輸入加料或客製備註（選填，如：加波霸、少冰塊）..."
                onblur="resetViewportScroll()"
                class="w-full px-3.5 py-2.5 bg-neutral-100 rounded-xl text-xs text-neutral-900 placeholder-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 select-text" />
       </div>
@@ -590,9 +602,8 @@
     // ==========================================
     const DEFAULT_TOMTOM_KEY = "14E4ZbVIRGuNO5sI4WxnjrshrvP6tcyk";
     const BRAND_CATALOG = window.FULL_BRAND_CATALOG || {};
-    const SESSION_CACHE_PREFIX = "drink_radar_cache_v49_";
+    const SESSION_CACHE_PREFIX = "drink_radar_cache_v50_";
 
-    // 正確的「台中市西屯區科園一路」中心點座標（僅在 GPS 未授權或逾時時作為備援）
     const FALLBACK_LAT = 24.2098;
     const FALLBACK_LNG = 120.6186;
     const FALLBACK_LABEL = "台中市西屯區科園一路";
@@ -1271,7 +1282,7 @@
     }
 
     // ==========================================
-    // 6. 訂購清單
+    // 6. 訂購清單（含訂購人必填防呆 ＋ 獨立加料選填）
     // ==========================================
     const SUGAR_LEVELS = ["正常糖", "少糖", "半糖", "微糖", "二分糖", "一分糖", "無糖"];
     const ICE_LEVELS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "常溫", "熱飲"];
@@ -1282,7 +1293,8 @@
       document.getElementById("optSizeBadge").innerText = size === "M" ? "中杯 M" : "大杯 L";
       document.getElementById("optDrinkName").innerText = name;
       document.getElementById("optDrinkPrice").innerText = price;
-      document.getElementById("optNoteInput").value = "";
+      document.getElementById("optBuyerInput").value = "";
+      document.getElementById("optToppingInput").value = "";
       renderOptionPills();
       document.getElementById("drinkOptionModal").classList.remove("hidden");
     }
@@ -1308,14 +1320,22 @@
     function selectSugar(s) { pendingDrink.sugar = s; renderOptionPills(); }
     function selectIce(i) { pendingDrink.ice = i; renderOptionPills(); }
 
-    function appendNote(text) {
-      const input = document.getElementById("optNoteInput");
+    function appendTopping(text) {
+      const input = document.getElementById("optToppingInput");
       const cur = input.value.trim();
       input.value = cur ? `${cur}、${text}` : text;
     }
 
     function confirmAddToCart() {
       if (!pendingDrink || !selectedStore) return;
+
+      const buyerInput = document.getElementById("optBuyerInput");
+      const buyer = buyerInput.value.trim();
+      if (!buyer) {
+        alert("請先填寫「訂購人名字」再加入訂購單！");
+        buyerInput.focus();
+        return;
+      }
 
       if (cart.length > 0 && cartStoreId && String(cartStoreId) !== String(selectedStore.id)) {
         const ok = confirm(`購物車目前有另一家店的 ${cart.length} 杯飲料，要清空並改訂「${selectedStore.name}」嗎？`);
@@ -1324,14 +1344,15 @@
       }
 
       cartStoreId = selectedStore.id;
-      const note = document.getElementById("optNoteInput").value.trim();
+      const topping = document.getElementById("optToppingInput").value.trim();
       cart.push({
+        buyer,
         name: pendingDrink.name,
         size: pendingDrink.size,
         price: pendingDrink.price,
         sugar: pendingDrink.sugar,
         ice: pendingDrink.ice,
-        note
+        topping
       });
       closeOptionModal();
       updateCartUI();
@@ -1340,7 +1361,7 @@
     function duplicateCartItem(index) {
       const item = cart[index];
       if (!item) return;
-      cart.splice(index + 1, 0, { ...item, note: "" });
+      cart.splice(index + 1, 0, { ...item });
       updateCartUI();
     }
 
@@ -1367,10 +1388,11 @@
       }
 
       document.getElementById('cartItems').innerHTML = cart.map((i, idx) => {
-        const noteStr = i.note ? ` (${i.note})` : "";
+        const buyerTag = i.buyer ? `<span class="text-emerald-700 font-bold">[${i.buyer}]</span> ` : "";
+        const toppingStr = i.topping ? ` (${i.topping})` : "";
         return `
           <div class="flex justify-between items-center bg-white px-2.5 py-1.5 rounded-xl shadow-2xs">
-            <span class="truncate pr-2 text-neutral-800">${idx+1}. <b>${i.name}</b>(${i.size})・${i.sugar}${i.ice}${noteStr}</span>
+            <span class="truncate pr-2 text-neutral-800">${idx+1}. ${buyerTag}<b>${i.name}</b>(${i.size})・${i.sugar}${i.ice}${toppingStr}</span>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="font-bold text-emerald-700">$${i.price}</span>
               <button onclick="duplicateCartItem(${idx})" title="加點一杯同款" class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded-md text-[10px] font-bold active:bg-emerald-100">+1</button>
@@ -1391,8 +1413,9 @@
         "---"
       ];
       cart.forEach((i, idx) => {
-        const noteStr = i.note ? ` (${i.note})` : "";
-        lines.push(`${idx+1}. ${i.name} (${i.size})｜${i.sugar}・${i.ice}${noteStr}｜$${i.price}`);
+        const buyerPrefix = i.buyer ? `[${i.buyer}] ` : "";
+        const toppingStr = i.topping ? ` (${i.topping})` : "";
+        lines.push(`${idx+1}. ${buyerPrefix}${i.name} (${i.size})｜${i.sugar}・${i.ice}${toppingStr}｜$${i.price}`);
       });
       lines.push("---", `共 ${cart.length} 杯，總計 $${cart.reduce((s, i) => s + i.price, 0)}`);
       navigator.clipboard.writeText(lines.join("\n"));
@@ -1505,7 +1528,6 @@
       }
     }
 
-    // 自動取得目前 GPS 位置並反查實際街道地址（isAutoBoot=true 時若未授權則靜默退回中科科園一路）
     function useCurrentLocation(isAutoBoot = false) {
       if (!navigator.geolocation) {
         if (isAutoBoot) {
@@ -1792,7 +1814,7 @@
       }
     }
 
-    // 初始載入：優先使用目前 GPS 定位並反查實際街道地址
+    // 初始載入
     resetViewportScroll();
     updateCartUI();
     useCurrentLocation(true);
